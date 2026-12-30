@@ -1,3 +1,4 @@
+import { record, apiCheck } from "./metrics.js";
 import {
   SignJWT,
   importJWK,
@@ -13,6 +14,8 @@ export default {
     try {
       return await route(req, env);
     } catch {
+      if (new URL(req.url).pathname === "/exchange" && req.method !== "OPTIONS")
+        record(env, "issuer", "unavailable");
       return Response.json({ error: "unavailable" }, { status: 503 });
     }
   },
@@ -23,8 +26,23 @@ async function route(req, e) {
   const origin = req.headers.get("Origin");
   const allowed = e.ORIGINS.split(",").map((s) => s.trim());
   const headers = { "Cache-Control": "no-store", Vary: "Origin" };
-  const reply = (body, status = 200) =>
-    Response.json(body, { status, headers });
+  const reply = (body, status = 200) => {
+    if (path === "/exchange" && req.method !== "OPTIONS") {
+      const site =
+        e.METRICS_SITES === "true" && status === 200
+          ? allowed.indexOf(origin) + 1
+          : 0;
+      record(
+        e,
+        "issuer",
+        status === 200 ? "issued" : body.error,
+        "enforce",
+        0,
+        site,
+      );
+    }
+    return Response.json(body, { status, headers });
+  };
   if (
     url.origin !== e.ISSUER ||
     !e.SIGNING_KEY ||
@@ -69,19 +87,20 @@ async function route(req, e) {
   if (req.method === "OPTIONS")
     return new Response(null, { status: 204, headers });
   if (path === "/config")
-    return reply({ siteKey: e.SITE_KEY, appId: e.APP_ID });
+    return reply({
+      siteKey: e.SITE_KEY,
+      appId: e.APP_ID,
+      metrics: e.METRICS_ENABLED === "true" && !!e.METRICS,
+    });
   if (path === "/protected") {
-    try {
-      const claims = await verifier(
-        e.ISSUER,
-        e.APP_ID,
-        createLocalJWKSet(jwks),
-      )(req.headers.get("X-App-Check"));
-      if (origin && claims.origin !== origin) throw Error();
-      return reply({ verified: true, app: claims.aud, expires: claims.exp });
-    } catch {
-      return reply({ error: "unauthorized" }, 401);
-    }
+    const check = apiCheck(
+      verifier(e.ISSUER, e.APP_ID, createLocalJWKSet(jwks)),
+      e,
+      { route: 1, origins: allowed },
+    );
+    const { claims } = await check(req);
+    if (!claims) return reply({ error: "unauthorized" }, 401);
+    return reply({ verified: true, app: claims.aud, expires: claims.exp });
   }
   if (req.method !== "POST") return reply({ error: "method" }, 405);
   if (
@@ -110,7 +129,6 @@ async function route(req, e) {
       body: JSON.stringify({
         secret: e.TURNSTILE_SECRET,
         response: body.response,
-        remoteip: ip,
       }),
       signal: AbortSignal.timeout(6000),
     },
@@ -120,13 +138,11 @@ async function route(req, e) {
   const dummy =
     url.origin === local &&
     e.TURNSTILE_SECRET === "1x0000000000000000000000000000000AA";
-  if (
-    result.success !== true ||
-    (!dummy &&
-      (result.hostname !== new URL(origin).hostname ||
-        result.action !== "edgecheck"))
-  )
-    return reply({ error: "challenge" }, 403);
+  if (result.success !== true) return reply({ error: "challenge" }, 403);
+  if (!dummy && result.hostname !== new URL(origin).hostname)
+    return reply({ error: "hostname" }, 403);
+  if (!dummy && result.action !== "edgecheck")
+    return reply({ error: "action" }, 403);
   const token = await new SignJWT({ origin })
     .setProtectedHeader({ alg: "ES256", kid, typ: "edgecheck+jwt" })
     .setIssuer(e.ISSUER)

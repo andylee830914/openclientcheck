@@ -2,13 +2,14 @@
   "name": "edgecheck",
   "private": true,
   "type": "module",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "license": "Apache-2.0",
   "scripts": {
     "test": "node --test",
     "dev": "wrangler dev",
     "deploy": "wrangler deploy --secrets-file secrets.json",
-    "setup": "node setup.js"
+    "setup": "node setup.js",
+    "report": "node report.js"
   },
   "dependencies": {
     "jose": "^6.3.1"

@@ -62,7 +62,7 @@
       color: #52605b;
     }
   </style>
-  <header><b>✓</b> EDGECHECK / 0.1</header>
+  <header><b>✓</b> EDGECHECK / 0.2</header>
   <h1>Try a protected API.</h1>
   <p>
     Compare the same request with and without a browser check. No account
@@ -77,12 +77,35 @@
     <pre id="out" aria-live="polite">Ready</pre>
   </section>
   <footer>CLOUDFLARE WORKERS + TURNSTILE</footer>
-  <script
-    src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"
-    defer
-  ></script>
+  <p>
+    Verify loads Cloudflare Turnstile to check for automated activity.
+    Cloudflare processes network and browser signals.
+    <a
+      href="https://www.cloudflare.com/turnstile-privacy-policy/"
+      rel="noreferrer"
+      >Privacy details</a
+    >
+  </p>
+  <p id="stats"></p>
   <script type="module">
     import { createAppCheck } from "./sdk.js";
+    let loading;
+    function loadWidget() {
+      if (!loading)
+        loading = new Promise((resolve, reject) => {
+          const script = document.createElement("script");
+          script.src =
+            "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+          script.onload = resolve;
+          script.onerror = () => {
+            loading = null;
+            script.remove();
+            reject(Error("Turnstile unavailable"));
+          };
+          document.head.append(script);
+        });
+      return loading;
+    }
     const out = document.querySelector("#out");
     async function call(headers) {
       const r = await fetch("/protected", { headers });
@@ -96,11 +119,15 @@
         location.hostname === "localhost"
           ? "Local test keys · simulated verification"
           : cfg.appId;
+      document.querySelector("#stats").textContent = cfg.metrics
+        ? "Security events are retained for three months in Cloudflare Analytics Engine."
+        : "Optional security metrics are off.";
       const client = createAppCheck({ ...cfg, container: "#widget" });
       document.querySelector("#skip").onclick = () => call({});
       document.querySelector("#check").onclick = async () => {
         out.textContent = "Verifying…";
         try {
+          await loadWidget();
           await call({ "X-App-Check": await client.getToken() });
         } catch (e) {
           out.textContent = e.message;

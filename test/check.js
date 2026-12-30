@@ -108,3 +108,94 @@ test("SDK coalesces, caches and refreshes", async (t) => {
   await client.getToken();
   assert.equal(f.mock.callCount(), 2);
 });
+import { apiCheck, record } from "../metrics.js";
+import { summarize } from "../summary.js";
+function collector() {
+  const points = [];
+  return {
+    points,
+    e: {
+      ...env,
+      METRICS_ENABLED: "true",
+      METRICS: { writeDataPoint: (p) => points.push(p) },
+    },
+  };
+}
+test("metrics default off, labels restricted", () => {
+  const { e, points } = collector();
+  record({ ...e, METRICS_ENABLED: undefined }, "api", "missing");
+  record(e, "api", "verified", "monitor", "/users/42");
+  record(e, "issuer", "hello@example.com");
+  assert.equal(points.length, 0);
+});
+test("no request metadata in events or extra IP sent to Siteverify", async (t) => {
+  const { e, points } = collector();
+  const f = mock(t, valid);
+  const request = new Request(issuer + "/exchange?private=value", {
+    method: "POST",
+    headers: {
+      origin,
+      "Content-Type": "application/json",
+      "Content-Length": "33",
+      "CF-Connecting-IP": "192.0.2.1",
+    },
+    body: JSON.stringify({ appId, response: "hello" }),
+  });
+  const { token } = await (await worker.fetch(request, e)).json();
+  assert.ok(token);
+  assert.deepEqual(
+    Object.keys(JSON.parse(f.mock.calls[0].arguments[1].body)).sort(),
+    ["response", "secret"],
+  );
+  await send("/protected", { headers: { "X-App-Check": token } }, e);
+  assert.deepEqual(
+    points.map((p) => p.blobs),
+    [
+      ["issuer", "issued", "enforce", "route0", "site0"],
+      ["api", "verified", "enforce", "route1", "site0"],
+    ],
+  );
+});
+test("only successful verification labels configured sites", async (t) => {
+  const { e, points } = collector();
+  e.METRICS_SITES = "true";
+  mock(t, valid);
+  await exchange(origin, e);
+  await exchange("https://other.example", e);
+  assert.deepEqual(
+    points.map((p) => p.blobs[4]),
+    ["site1", "site0"],
+  );
+});
+test("failed writes do not change decisions", async () => {
+  const e = {
+    METRICS_ENABLED: "true",
+    METRICS: {
+      writeDataPoint() {
+        throw Error();
+      },
+    },
+  };
+  const req = new Request(issuer);
+  assert.equal((await apiCheck(null, e)(req)).allow, false);
+  assert.equal((await apiCheck(null, e, { mode: "monitor" })(req)).allow, true);
+  assert.throws(() => apiCheck(null, e, { mode: "typo" }));
+});
+test("monitor never returns claims on rejection", async () => {
+  const { e, points } = collector();
+  const req = new Request(issuer, { headers: { "X-App-Check": "bad" } });
+  const result = await apiCheck(verifier(issuer, appId, keys), e, {
+    mode: "monitor",
+  })(req);
+  assert.deepEqual(result, { allow: true, result: "invalid", claims: null });
+  assert.equal(points[0].blobs[2], "monitor");
+});
+test("site breakdown maintains overall denominator", () => {
+  const row = { blob1: "issuer", blob3: "enforce", blob4: "route0" };
+  const rows = summarize([
+    { ...row, blob2: "issued", blob5: "site1", events: "9" },
+    { ...row, blob2: "challenge", blob5: "site0", events: "1" },
+  ]);
+  assert.equal(rows[0].success, "90.0%");
+  assert.equal(rows[1].success, "—");
+});

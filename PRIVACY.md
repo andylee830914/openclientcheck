@@ -1,0 +1,35 @@
+# Privacy review before deployment · 部署前隱私檢查
+
+These controls support a GDPR assessment. They do not establish compliance.
+
+| Flow | Processing and retention |
+| --- | --- |
+| Browser | The demo loads Turnstile on verification click. The SDK holds a reusable JWT in memory, valid 10 minutes. No EdgeCheck tracking cookie or persistent browser storage. Review your own embedded script load timing. |
+| Worker | Reads IP for rate limiting and checks Origin. Siteverify receives challenge and secret without an explicit remoteip field. The JWT contains origin, random jti, app, issuer and times. Keep tokens out of logs. |
+| Cloudflare | Network services and Turnstile still process network and browser signals. Cloudflare acts as processor for protection and controller for improving detection. Review its separate notices and retention. |
+| Optional Analytics Engine | One timestamped point per recorded decision. Fixed stage, result, mode, route number and site number. No IP, URL, raw hostname, user agent, token, JTI or account ID in the payload. Provider retention is three months. The 24-hour report does not shorten it. |
+
+Set METRICS_ENABLED to "false" or remove the binding on every participating
+Worker to stop new events. This does not erase stored events. Leave analytics
+off if the retention period or transfer terms do not fit. Workers Observability
+is disabled in the supplied configs. Independently review platform logs,
+Logpush, downstream API logs, browser monitoring and exported reports.
+
+METRICS_SITES defaults off. Only enable with "true" after reviewing necessity.
+site1 means the first allowed origin, in configuration order, for successfully
+issued or verified tokens only. Keep that ordering identical across Workers.
+Never allocate sites or routes to individuals. Low-volume timestamps and
+labels can still be linked to other records. Avoid joining datasets or
+publishing small groups. Do not treat these events as guaranteed anonymous.
+
+## 部署者責任
+
+- 分別記錄防濫用與選用統計的目的、必要性及法律依據。如依賴正當利益，完成利益衡量。另評估各地終端設備規範及是否需事前同意。點擊驗證並不等於同意統計。
+- 在收集前提供自己的隱私告知，涵蓋控制者與聯絡方式、目的、法律依據、資料類別、接收方、境外傳輸、保存期限、權利與申訴管道。範例提示不能取代正式告知。
+- 確認 Cloudflare DPA、次處理者、跨境傳輸機制與必要的風險評估。沒有保證資料僅存放在歐盟。
+- 限制報表權限，設定匯出檔刪除期限，建立權利請求、事件通報與定期檢查程序。若需要逐筆刪除或更短保存期限，先不要開啟 Analytics Engine。
+
+[GDPR](https://eur-lex.europa.eu/eli/reg/2016/679) ·
+[Turnstile notice](https://www.cloudflare.com/turnstile-privacy-policy/) ·
+[Retention](https://developers.cloudflare.com/analytics/analytics-engine/limits/) ·
+[SQL API](https://developers.cloudflare.com/analytics/analytics-engine/get-started/)
