@@ -9,3 +9,5 @@ admin/dist/
 .secrets.tmp
 
 *.tgz
+.edgecheck-staging/
+staging/dist/

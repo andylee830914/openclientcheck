@@ -5,7 +5,15 @@ import { verifier } from "./verify.js";
 // appId, provider and action must come from trusted server configuration.
 export function appGuard(
   env,
-  { issuer, appId, provider = "turnstile", action, route = 0, keys },
+  {
+    issuer,
+    appId,
+    provider = "turnstile",
+    action,
+    route = 0,
+    keys,
+    headerName,
+  },
 ) {
   if (!issuer || !appId) throw Error("Pin issuer and app ID");
   const limited = action === undefined ? undefined : { db: env.DB, action };
@@ -43,6 +51,7 @@ export function appGuard(
         mode: limited ? "enforce" : policy.MODE,
         origins,
         route,
+        headerName,
       })(request);
     } catch {
       return { allow: false, claims: null, result: "unavailable" };

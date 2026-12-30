@@ -115,8 +115,6 @@ export async function handle(req, e, auth = authenticate) {
       ["7d", 604800],
     ]).get(range);
     if (!span) return reply({}, 400);
-    if (!/^[a-f0-9]{32}$/i.test(e.CF_ACCOUNT_ID) || !e.CF_ANALYTICS_TOKEN)
-      return reply({}, 503);
     const apps = e.DB
       ? (await e.DB.prepare("SELECT id,metric_key FROM apps ORDER BY id").all())
           .results
@@ -128,6 +126,17 @@ export async function handle(req, e, auth = authenticate) {
     const step = span === 3600 ? 300 : span === 86400 ? 3600 : 21600;
     const end = Math.floor(Date.now() / 1000),
       start = end - span;
+    if (!e.CF_ANALYTICS_TOKEN)
+      return reply({
+        start,
+        step,
+        count: span / step,
+        data: [],
+        apps: apps.map((a) => a.id),
+        metricsAvailable: false,
+      });
+    if (!/^[a-f0-9]{32}$/i.test(e.CF_ACCOUNT_ID))
+      return reply({ error: "analytics configuration" }, 503);
     const r = await fetch(
       "https://api.cloudflare.com/client/v4/accounts/" +
         e.CF_ACCOUNT_ID +

@@ -26,6 +26,8 @@ export interface RequestVerificationOptions extends VerificationOptions {
   appId: string;
   origins: string[];
   keys?: VerificationKey;
+  /** Trusted credential header; defaults to X-App-Check. */
+  headerName?: string;
 }
 export function verifier(
   issuer: string,
@@ -53,6 +55,7 @@ export function appGuard(
     action?: string;
     route?: number;
     keys?: VerificationKey;
+    headerName?: string;
   },
 ): (request: Request) => Promise<Decision>;
 export function apiCheck(
@@ -62,6 +65,7 @@ export function apiCheck(
     mode?: "enforce" | "monitor";
     route?: number;
     origins?: string[];
+    headerName?: string;
   },
 ): (request: Request) => Promise<Decision>;
 export function record(
