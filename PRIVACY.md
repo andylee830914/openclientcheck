@@ -4,7 +4,7 @@ These controls support a GDPR assessment. They do not establish compliance.
 
 | Flow | Processing and retention |
 | --- | --- |
-| Browser | The demo loads Turnstile on verification click. The SDK holds a reusable JWT in memory, valid 10 minutes. No EdgeCheck tracking cookie or persistent browser storage. Review your own embedded script load timing. |
+| Browser | The demo loads Turnstile on verification click. The SDK holds a reusable JWT in memory, valid 2–60 minutes (10 by default). No EdgeCheck tracking cookie or persistent browser storage. Review your own embedded script load timing. |
 | Worker | Reads IP for rate limiting and checks Origin. Siteverify receives challenge and secret without an explicit remoteip field. The JWT contains origin, random jti, app, issuer and times. Keep tokens out of logs. |
 | Cloudflare | Network services and Turnstile still process network and browser signals. Cloudflare acts as processor for protection and controller for improving detection. Review its separate notices and retention. |
 | Optional Analytics Engine | One timestamped point per recorded decision. Fixed stage, result, mode, route number and site number. No IP, URL, raw hostname, user agent, token, JTI or account ID in the payload. Provider retention is three months. The 24-hour report does not shorten it. |
@@ -59,3 +59,12 @@ is AES-GCM encrypted with a Workers Secret. The console reads public key
 identifiers and timing metadata. KEY_OPERATORS contains administrator email
 addresses. Keep deployment-specific configuration private and review the
 list regularly. Database backups may contain earlier encrypted key states.
+
+v0.6 adds an installation-local random app label in blob6 for managed apps
+when metrics are enabled. It identifies the registered app, not an attendee.
+No action string or ticket identifier is written to Analytics Engine.
+A consumed one-time token stores only its random JTI and expiry in DB.
+The 60-second credential is single-use. Purge expired receipts after a
+five-minute clock margin via the ten-minute cron in wrangler.apps.json.
+If the job fails, rows persist until cleanup succeeds. Monitor the schedule
+and account for backup retention. Never put personal data in action names.

@@ -1,7 +1,7 @@
-# EdgeCheck · 0.5.1
+# EdgeCheck · 0.6.0
 
 Protect anonymous web APIs with one Cloudflare Worker and Turnstile.
-No database, no Firebase project, no user account. Verify short-lived
+The single-app setup needs no database, Firebase project or user account. Verify short-lived
 proofs in your own API using a cached public key. Apache-2.0.
 
 ## 本機體驗
@@ -51,12 +51,12 @@ Copy public/sdk.js into your app. Load Turnstile before calling getToken.
 ```
 
 One client per page. Concurrent calls share a promise. Tokens stay in memory
-for nine minutes, then refresh on demand. getToken(true) forces a new check.
+for nine minutes by default, then refresh on demand. getToken(true) forces a new check.
 For cross-origin APIs allow X-App-Check in the API's CORS policy.
 
 ## Verify in Node.js or another Worker
 
-Copy verify.js, install jose@6 and initialize once per process or isolate.
+Copy verify.js and replay.js, install jose@6 and initialize once per process or isolate.
 Pin the issuer and app ID in trusted server configuration.
 
 ```js
@@ -75,7 +75,7 @@ export async function protectedHandler(request) {
 
 The verifier fetches /.well-known/jwks.json on first use and caches the keys.
 POST /exchange validates the Turnstile response via Siteverify, hostname and
-action=edgecheck. The Worker signs an ES256 JWT with a 600-second lifetime.
+action=edgecheck. The Worker signs an ES256 JWT with a default 600-second lifetime.
 GET /config exposes only the public site key and app ID.
 
 ## Security boundaries
@@ -85,7 +85,7 @@ GET /config exposes only the public site key and app ID.
 - A successful challenge does not prove code integrity or identity. Origin is
   a browser control, not a credential. A copied bearer token can be replayed
   until expiry. Never log it. Use separate authentication and authorization.
-- The exchange limiter is 30 requests per IP per minute per Cloudflare location.
+- The exchange limiter defaults to 30 requests per IP per app per minute per Cloudflare location.
   Tune it before events with shared Wi-Fi. Apply independent API rate limits.
 - No native attestation, persistent sessions, cross-tab coordination or native SDKs.
   No Firebase token compatibility. Turnstile remains a hosted dependency.
@@ -103,7 +103,7 @@ with your deployment. Run `npm run deploy -- --dry-run -c wrangler.metrics.json`
 and then `npm run deploy -- -c wrangler.metrics.json`. Use one dedicated dataset
 per app/environment. Adjust the table name in report.js if you rename the dataset.
 
-For an API in a separate Worker in the same account copy metrics.js and verify.js.
+For an API in a separate Worker in the same account copy metrics.js, replay.js and verify.js.
 Add the same analytics_engine_datasets and METRICS_ENABLED settings to that
 Worker's config. Use a fixed route number (1–99) per handler. Reserve 1 for
 the demo. Never derive these numbers from a URL or identity.
@@ -212,7 +212,7 @@ Without a DB binding the original single-app setup still works. To opt in:
    Use /?appId=viewer for the demo or /config?appId=viewer and
    /protected?appId=viewer. The SDK adds appId to /exchange.
    API backends must pin the intended audience independently of client input.
-   Analytics remain installation-wide. Disabling an app stops new issuance,
+   The dashboard can filter newly recorded events by app. Disabling an app stops new issuance,
    not offline verification of already issued tokens.
 4. Optionally set isTokenAutoRefreshEnabled to true on createAppCheck.
    After the first getToken the SDK refreshes halfway through the lifetime.
@@ -339,14 +339,91 @@ The console sees public key IDs, phase and earliest next-action time.
   public keys. Wait **at least 15 minutes** and longer if any verifier or
   intermediary caches keys longer. Check JWKS propagation.
 - 啟用新金鑰 switches signing and retains only the old public key in the current
-  ring. Wait **at least 15 minutes** before removing it. This covers the
-  default ten-minute JWT lifetime plus five minutes of margin.
+  ring. Wait **at least 65 minutes** before removing it. This covers the
+  maximum one-hour JWT lifetime plus five minutes of margin.
 - 移除舊公鑰 removes the retired key from the live JWKS. Previously cached
   copies can remain until refreshed. These are operator-confirmed steps,
   not automatic scheduling or emergency revocation.
 
 Each write compares the prior revision. The server enforces both waits.
 The local demo uses fake key IDs and skips the timers. The live issuer
-reads the ring from D1 per exchange, config, protected demo or JWKS request.
+reads the ring from D1 on signing, protected demo and JWKS requests.
 Plan for D1 availability and cost. External API verifiers retain local JWKS
 caching. Protect and test recovery of the wrapping secret and database together.
+
+## v0.6 · 選擇部署方式
+
+| 功能 | 單 App | 多 App |
+| --- | --- | --- |
+| 簽發端設定檔 | wrangler.json | wrangler.apps.json |
+| App 設定 | Worker vars 和 Secrets | Kumo 與 D1 的 DB |
+| 一般 JWT 驗票 | 本機 | 可本機驗票或讀取即時政策 |
+| 一次性驗票、Debug Token | 不提供 | 使用 DB |
+| 伺服器金鑰輪替 | 選用獨立 KEY_DB | 選用獨立 KEY_DB |
+
+**簡易模式**。使用開頭的本機或正式部署步驟。只修改 wrangler.json
+的 vars 就能設定 TOKEN_TTL_SECONDS（120 至 3600 秒，預設 600）、
+AUTO_REFRESH（預設 false）、EXCHANGE_RPM（10、30 或 60）及
+CHECK_MODE（預設 enforce，可選 monitor）。每個 App 的每個 IP
+依 Cloudflare 節點限制換票次數，並非全球精確配額。舊設定檔請同步新增
+LIMIT_LOW 和 LIMIT_HIGH 綁定。同一帳戶其他專案請使用不同 namespace ID。
+
+**多 App 與升級**。在 wrangler.apps.json 及後台設定檔綁定相同 DB，
+把範例 UUID 換成實際值。先備份並執行
+`npx wrangler d1 migrations apply DB --remote -c wrangler.apps.json`。
+既有資料只需套用尚未執行的遷移，預設維持 600 秒、每分鐘 30 次及強制驗證。
+依 v0.4 步驟先設定後台和 APP_CREDENTIALS，再用
+`npm run deploy -- -c wrangler.apps.json` 部署簽發端。請保留每 10 分鐘
+的清理排程。若已用代管金鑰，將 DB、ratelimits、triggers 合併到既有
+managed 設定，保留 KEY_DB、KEY_MODE、服務綁定及私密設定，勿換回靜態金鑰。
+Analytics Engine 預設關閉。接入 KV 時以 KV 開關為準。
+
+升級時，先更新所有驗票端及輪替服務，再允許超過 600 秒的票證。舊版驗票端
+最多接受 10 分鐘。若已在新舊金鑰並存階段，請先完成舊版輪替。
+一般票證的有效期和自動更新設定於下次簽發生效，SDK 明確指定的更新選項
+優先。使用者可以在應用程式頁管理 Debug Token，統計頁能篩選 App。
+舊資料沒有 App 代號，只會出現在全部應用程式。
+
+### Protect a high-cost operation
+
+Use the new SDK and a fixed purpose. Each invocation asks for a fresh proof.
+Do not send a limited-use token to the normal verifier.
+
+```js
+// Browser using the client from the integration example
+const token = await client.getLimitedUseToken("notebook.generate")
+await fetch("/api/notebook", {
+  method: "POST",
+  headers: { "X-App-Check": token }
+})
+```
+
+Copy guard.js, metrics.js, policy.js, verify.js and replay.js to the trusted
+API Worker and install jose@6. Bind the same DB to all consumers. For
+analytics, also configure matching METRICS and settings bindings. Construct
+the guard once for the pinned route and environment. Run it after independent
+user authorization and before the costly side effect.
+
+```js
+import { appGuard } from "./guard.js"
+
+const check = appGuard(env, {
+  issuer: "https://check.example.com",
+  appId: "viewer",
+  provider: "turnstile",
+  route: 3,
+  action: "notebook.generate"
+})
+const decision = await check(request)
+if (!decision.allow) return new Response(null, { status: 403 })
+```
+
+Omit action for ordinary requests. The guard reads current policies from DB
+or local Worker vars. Plain verifier() checks signatures and signed claims
+offline and cannot observe mode or immediate disablement. Never choose the
+expected app, provider or action from request input. Monitor mode permits
+failed regular checks without claims. Limited-use checks in appGuard always
+enforce validation and atomic consumption. Missing storage fails closed.
+The issuer cannot authorize a user to perform an action. Enforce permissions
+and application idempotency separately. A consumed token cannot be retried,
+even if a later operation fails. Reacquire one for an authorized retry.

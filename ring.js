@@ -130,7 +130,7 @@ export async function command(e, op = "status", revision) {
     state = {
       active: ring.next,
       previous: await publicKey(ring.active),
-      after: Date.now() + 900000,
+      after: Date.now() + 3900000,
     };
   } else state = { active: ring.active };
   if (!(await store(e, state, current))) return { conflict: true };

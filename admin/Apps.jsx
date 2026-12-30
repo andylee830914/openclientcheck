@@ -14,6 +14,10 @@ const blank = {
   enabled: true,
   debug: false,
   revision: 0,
+  mode: "enforce",
+  ttl: 600,
+  rpm: 30,
+  refresh: false,
 };
 export function Apps({ initial, api }) {
   const [data, set] = useState(initial),
@@ -29,7 +33,12 @@ export function Apps({ initial, api }) {
       </LayerCard>
     );
   const change = (d) => {
-    edit({ ...d, enabled: !!d.enabled, debug: !!d.debug });
+    edit({
+      ...d,
+      refresh: !!d.refresh,
+      enabled: !!d.enabled,
+      debug: !!d.debug,
+    });
     show("");
     reveal("");
   };
@@ -88,6 +97,42 @@ export function Apps({ initial, api }) {
               需先設定 CUSTOM_PROVIDER 服務綁定，並讓後端指定 custom 驗票。
             </small>
           )}
+          <Input
+            label="一般票證有效秒數（120–3600）"
+            type="number"
+            min={120}
+            max={3600}
+            value={draft.ttl}
+            onChange={(e) => edit({ ...draft, ttl: Number(e.target.value) })}
+          />
+          <Switch
+            label="預設在有效期過半時自動更新"
+            checked={draft.refresh}
+            onCheckedChange={(refresh) => edit({ ...draft, refresh })}
+          />
+          <div>每個 IP 每分鐘可換票次數</div>
+          <Tabs
+            value={String(draft.rpm)}
+            tabs={[10, 30, 60].map((r) => ({
+              value: String(r),
+              label: String(r),
+            }))}
+            onValueChange={(v) => edit({ ...draft, rpm: Number(v) })}
+          />
+          <div>一般 API 驗票模式</div>
+          <Tabs
+            value={draft.mode}
+            tabs={[
+              { value: "enforce", label: "強制驗證" },
+              { value: "monitor", label: "觀察模式" },
+            ]}
+            onValueChange={(mode) => edit({ ...draft, mode })}
+          />
+          {draft.mode === "monitor" && (
+            <small role="alert">
+              一般請求未通過也會放行。一次性票證仍強制驗證。
+            </small>
+          )}
           <Switch
             label="啟用 App"
             checked={draft.enabled}
@@ -131,7 +176,8 @@ export function Apps({ initial, api }) {
         <LayerCard className="box" key={d.id}>
           <div className="line">
             <b>
-              {d.id} · {d.provider}{" "}
+              {d.id} · {d.provider} · {d.ttl} 秒 ·{" "}
+              {d.mode === "enforce" ? "強制" : "觀察"}{" "}
               <Badge variant={d.enabled ? "success" : "neutral"}>
                 {d.enabled ? "已啟用" : "停用"}
               </Badge>

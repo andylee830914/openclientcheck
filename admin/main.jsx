@@ -4,6 +4,7 @@ import React, { useState, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import {
   Button,
+  Select,
   Tabs,
   Badge,
   Table,
@@ -40,6 +41,7 @@ const tabs = (values) =>
 const msgs = {
   issued: "已簽發",
   verified: "驗證成功",
+  replayed: "重複使用",
   missing: "缺少票證",
   invalid: "無效票證",
   expired: "票證過期",
@@ -159,7 +161,7 @@ function Stats({ report }) {
         <p>這段時間沒有統計資料，請確認已啟用收集並收到請求。</p>
       )}
       <small>
-        依採樣權重估算，時間採本機時區。觀察模式下未通過的請求仍會放行。
+        依採樣權重估算，時間採本機時區。觀察模式只放行一般請求，一次性票證始終強制驗證。
       </small>
     </>
   );
@@ -234,6 +236,8 @@ function Settings({ initial }) {
 function App() {
   const [page, set] = useState("stats"),
     [range, choose] = useState("24h"),
+    [filter, pick] = useState(""),
+    [apps, list] = useState([]),
     [tick, reload] = useState(0),
     [state, update] = useState({});
   useEffect(() => {
@@ -241,19 +245,26 @@ function App() {
     update({});
     api(
       page === "stats"
-        ? "/api/stats?range=" + range
+        ? "/api/stats?range=" +
+            range +
+            (filter ? "&app=" + encodeURIComponent(filter) : "")
         : page === "apps"
           ? "/api/apps"
           : page === "keys"
             ? "/api/keys"
             : "/api/settings",
     )
-      .then((data) => live && update({ data, page }))
+      .then((data) => {
+        if (live) {
+          if (page === "stats") list(data.apps ?? []);
+          update({ data, page });
+        }
+      })
       .catch(() => live && update({ error: true }));
     return () => {
       live = false;
     };
-  }, [page, range, tick]);
+  }, [page, range, tick, filter]);
   return (
     <>
       <header>
@@ -300,6 +311,18 @@ function App() {
             </Button>
           </div>
         </div>
+        {page === "stats" && apps.length > 0 && (
+          <Select
+            aria-label="篩選應用程式"
+            className="w-full"
+            value={filter || "*"}
+            items={Object.fromEntries([
+              ["*", "全部應用程式"],
+              ...apps.map((id) => [id, id]),
+            ])}
+            onValueChange={(v) => pick(v === "*" ? "" : (v ?? ""))}
+          />
+        )}
         {state.error ? (
           <p role="alert">讀取失敗，請檢查登入狀態及服務設定後重新整理。</p>
         ) : state.page !== page ? (

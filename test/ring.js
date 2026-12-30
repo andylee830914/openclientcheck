@@ -102,6 +102,8 @@ test("managed rotation gates, stale command, signature overlap and encrypted sto
     await verify(second);
   }
   t.mock.timers.tick(900000);
+  assert.ok((await command(e, "retire", 3)).conflict);
+  t.mock.timers.tick(3000000);
   assert.equal((await command(e, "retire", 3)).secondary, null);
   assert.equal((await jwks()).keys.length, 1);
   await assert.rejects(signingKeys({ ...e, KEY_WRAP_SECRET: "cd".repeat(32) }));

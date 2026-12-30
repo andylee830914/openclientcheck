@@ -6,7 +6,7 @@ export function createAppCheck({
   challenge,
   provider = "turnstile",
   debugToken,
-  isTokenAutoRefreshEnabled = false,
+  isTokenAutoRefreshEnabled,
 }) {
   if (
     !["turnstile", "custom"].includes(provider) ||
@@ -37,7 +37,15 @@ export function createAppCheck({
       });
     });
   }
-  async function exchange() {
+  async function exchange(action) {
+    if (
+      action !== undefined &&
+      (debugToken ||
+        typeof action !== "string" ||
+        !/^[-a-zA-Z0-9_.:]{1,64}$/.test(action))
+    )
+      throw Error("Invalid limited-use action");
+
     const response = debugToken ? "debug" : await (challenge || render)();
     const start = Date.now();
     const res = await fetch(
@@ -46,14 +54,15 @@ export function createAppCheck({
         method: "POST",
         redirect: "error",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ appId, response, debugToken, provider }),
+        body: JSON.stringify({ appId, response, debugToken, provider, action }),
         signal: AbortSignal.timeout(12000),
       },
     );
     if (!res.ok) throw Error("Exchange failed (" + res.status + ")");
     const data = await res.json();
+    if (action !== undefined) return data.token;
     until = start + (data.expiresIn - 60) * 1000;
-    if (!stopped && isTokenAutoRefreshEnabled) {
+    if (!stopped && (isTokenAutoRefreshEnabled ?? data.autoRefresh === true)) {
       clearTimeout(refresh);
       refresh = setTimeout(
         () => client.getToken(true).catch(() => {}),
@@ -64,6 +73,10 @@ export function createAppCheck({
     return cached;
   }
   const client = {
+    getLimitedUseToken(action) {
+      if (!action) return Promise.reject(Error("Action required"));
+      return exchange(action);
+    },
     stop() {
       stopped = true;
       clearTimeout(refresh);
@@ -80,3 +93,6 @@ export function createAppCheck({
   };
   return client;
 }
+
+export const getLimitedUseToken = (client, action) =>
+  client.getLimitedUseToken(action);

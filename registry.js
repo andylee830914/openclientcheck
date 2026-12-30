@@ -1,3 +1,4 @@
+import { staticPolicy, validPolicy } from "./policy.js";
 import { base64url } from "jose";
 const digest = async (s) =>
   base64url.encode(
@@ -19,7 +20,7 @@ function validOrigin(s) {
   }
 }
 export async function appFor(e, id) {
-  if (!e.DB) return !id || id === e.APP_ID ? e : null;
+  if (!e.DB) return !id || id === e.APP_ID ? staticPolicy(e) : null;
   if (!validId(id)) return null;
   const app = await e.DB.prepare("SELECT * FROM apps WHERE id=? AND enabled=1")
     .bind(id)
@@ -36,6 +37,11 @@ export async function appFor(e, id) {
     TURNSTILE_SECRET: pair.secret,
     DEBUG: !!app.debug,
     REVISION: app.revision,
+    TTL: app.ttl,
+    MODE: app.mode,
+    AUTO_REFRESH: !!app.refresh,
+    RPM: app.rpm,
+    METRIC_KEY: app.metric_key,
   };
 }
 export async function checkDebug(e, raw) {
@@ -76,6 +82,8 @@ export async function manage(req, e, reply) {
   if (!validId(body?.id)) return reply({}, 400);
   const { id, op, revision, enabled, debug, origins } = body;
   if (op === "save") {
+    const { ttl = 600, refresh = false, mode = "enforce", rpm = 30 } = body;
+    if (!validPolicy({ ttl, rpm, refresh, mode })) return reply({}, 400);
     const provider = body.provider ?? "turnstile";
     if (!["custom", "turnstile"].includes(provider)) return reply({}, 400);
     if (
@@ -92,15 +100,36 @@ export async function manage(req, e, reply) {
       revision === 0
         ? await db
             .prepare(
-              "INSERT OR IGNORE INTO apps(id,origins,enabled,debug,provider) VALUES(?,?,?,?,?)",
+              "INSERT OR IGNORE INTO apps(id,origins,enabled,debug,provider,ttl,refresh,mode,rpm,metric_key) VALUES(?,?,?,?,?,?,?,?,?,lower(hex(randomblob(12))))",
             )
-            .bind(id, list.join(","), +enabled, +debug, provider)
+            .bind(
+              id,
+              list.join(","),
+              +enabled,
+              +debug,
+              provider,
+              ttl,
+              +refresh,
+              mode,
+              rpm,
+            )
             .run()
         : await db
             .prepare(
-              "UPDATE apps SET origins=?,enabled=?,debug=?,provider=?,revision=revision+1 WHERE id=? AND revision=?",
+              "UPDATE apps SET origins=?,enabled=?,debug=?,provider=?,ttl=?,refresh=?,mode=?,rpm=?,revision=revision+1 WHERE id=? AND revision=?",
             )
-            .bind(list.join(","), +enabled, +debug, provider, id, revision)
+            .bind(
+              list.join(","),
+              +enabled,
+              +debug,
+              provider,
+              ttl,
+              +refresh,
+              mode,
+              rpm,
+              id,
+              revision,
+            )
             .run();
     return reply({}, result.meta.changes ? 200 : 409);
   }

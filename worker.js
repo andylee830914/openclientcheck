@@ -1,3 +1,4 @@
+import { cleanup } from "./replay.js";
 import { signingKeys } from "./ring.js";
 import { providers } from "./providers.js";
 import { appFor } from "./registry.js";
@@ -9,7 +10,34 @@ import { verifier } from "./verify.js";
 
 const local = "http://localhost:8787";
 const ttl = 600;
+async function readProof(req) {
+  if (Number(req.headers.get("Content-Length")) > 4096) return undefined;
+  if (!req.body) return null;
+  const reader = req.body.getReader();
+  const data = new Uint8Array(4096);
+  let size = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (size + value.byteLength > data.length) {
+        void reader.cancel().catch(() => {});
+        return undefined;
+      }
+      data.set(value, size);
+      size += value.byteLength;
+    }
+    return JSON.parse(new TextDecoder().decode(data.subarray(0, size)));
+  } catch {
+    return null;
+  } finally {
+    reader.releaseLock();
+  }
+}
 export default {
+  async scheduled(_, env) {
+    await cleanup(env);
+  },
   async fetch(req, env) {
     if (
       ["/exchange", "/protected", "/config"].includes(new URL(req.url).pathname)
@@ -40,13 +68,16 @@ async function route(req, e) {
     )
   )
     return e.ASSETS.fetch(req);
-  const { key, extra } = await signingKeys(e);
-  const primary = await publicKey(key),
-    kid = primary.kid;
-  const jwks = { keys: [primary] };
-  if (extra) jwks.keys.push(await publicKey(extra));
+  async function keyset(env) {
+    const { key, extra } = await signingKeys(env);
+    const primary = await publicKey(key),
+      kid = primary.kid;
+    const jwks = { keys: [primary] };
+    if (extra) jwks.keys.push(await publicKey(extra));
+    return { key, kid, jwks };
+  }
   if (path === "/.well-known/jwks.json")
-    return Response.json(jwks, {
+    return Response.json((await keyset(e)).jwks, {
       headers: { "Cache-Control": "public, max-age=300" },
     });
 
@@ -89,15 +120,19 @@ async function route(req, e) {
       siteKey: provider === "turnstile" ? e.SITE_KEY : undefined,
       provider,
       appId: e.APP_ID,
+      autoRefresh: e.AUTO_REFRESH === true,
+      ttl: e.TTL ?? ttl,
       metrics: e.METRICS_ENABLED === "true" && !!e.METRICS,
     });
   if (path === "/protected") {
+    const { jwks } = await keyset(e);
     const check = apiCheck(
       verifier(e.ISSUER, e.APP_ID, createLocalJWKSet(jwks), { provider }),
       e,
-      { route: 1, origins: allowed },
+      { route: 1, origins: allowed, mode: e.MODE ?? "enforce" },
     );
-    const { claims } = await check(req);
+    const { claims, allow } = await check(req);
+    if (!claims && allow) return reply({ verified: false, mode: "monitor" });
     if (!claims) return reply({ error: "unauthorized" }, 401);
     return reply({ verified: true, app: claims.aud, expires: claims.exp });
   }
@@ -108,11 +143,15 @@ async function route(req, e) {
   )
     return reply({ error: "invalid_request" }, 400);
   const ip = req.headers.get("CF-Connecting-IP");
-  if (!(await e.LIMIT.limit({ key: ip || "unknown" })).success)
+  const limiter =
+    e.RPM === 10 ? e.LIMIT_LOW : e.RPM === 60 ? e.LIMIT_HIGH : e.LIMIT;
+  if (!limiter) return reply({ error: "configuration" }, 503);
+  if (
+    !(await limiter.limit({ key: e.APP_ID + ":" + (ip || "unknown") })).success
+  )
     return reply({ error: "rate_limit" }, 429);
-  if (Number(req.headers.get("Content-Length") ?? Infinity) > 4096)
-    return reply({ error: "size" }, 413);
-  const body = await req.json().catch(() => null);
+  const body = await readProof(req);
+  if (body === undefined) return reply({ error: "size" }, 413);
   if (
     body?.appId !== e.APP_ID ||
     typeof body?.response !== "string" ||
@@ -122,6 +161,15 @@ async function route(req, e) {
     return reply({ error: "invalid_request" }, 400);
   const debug = Object.hasOwn(body, "debugToken");
   if (Object.hasOwn(body, "provider") && body.provider !== provider)
+    return reply({ error: "invalid_request" }, 400);
+  const limited = Object.hasOwn(body, "action");
+  if (
+    limited &&
+    (!e.DB ||
+      debug ||
+      typeof body.action !== "string" ||
+      !/^[-a-zA-Z0-9_.:]{1,64}$/.test(body.action))
+  )
     return reply({ error: "invalid_request" }, 400);
   const selected = debug ? "debug" : provider;
   const adapter = providers.get(selected);
@@ -142,16 +190,19 @@ async function route(req, e) {
           },
           403,
         );
-  const lifetime = debug ? 120 : ttl;
+  const lifetime = limited ? 60 : debug ? 120 : (e.TTL ?? ttl);
+  const { key, kid } = await keyset(e);
   const token = await new SignJWT({
     origin,
     provider: selected,
+    ...(limited ? { action: body.action } : {}),
   })
     .setProtectedHeader({
       alg: "ES256",
       kid,
-      typ:
-        selected === "turnstile"
+      typ: limited
+        ? "edgecheck-limited+jwt"
+        : selected === "turnstile"
           ? "edgecheck+jwt"
           : "edgecheck-" + selected + "+jwt",
     })
@@ -161,5 +212,9 @@ async function route(req, e) {
     .setIssuedAt()
     .setExpirationTime(lifetime + "s")
     .sign(await importJWK(key, "ES256"));
-  return reply({ token, expiresIn: lifetime });
+  return reply({
+    token,
+    expiresIn: lifetime,
+    autoRefresh: e.AUTO_REFRESH === true,
+  });
 }

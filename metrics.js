@@ -16,6 +16,7 @@ const outcomes = new Set([
   "invalid",
   "expired",
   "missing",
+  "replayed",
 ]);
 export function record(
   env,
@@ -37,7 +38,14 @@ export function record(
   try {
     env.METRICS.writeDataPoint({
       indexes: [stage],
-      blobs: [stage, result, mode, "route" + route, "site" + site],
+      blobs: [
+        stage,
+        result,
+        mode,
+        "route" + route,
+        "site" + site,
+        ...(/^[a-f0-9]{24}$/.test(env.METRIC_KEY) ? [env.METRIC_KEY] : []),
+      ],
     });
   } catch {
     /* Telemetry must not change the access decision. */
@@ -72,13 +80,17 @@ export function apiCheck(
         }
       } catch (err) {
         result =
-          err.code === "ERR_JWT_EXPIRED"
-            ? "expired"
-            : err.code === "ERR_JWKS_TIMEOUT" ||
-                err.code === "ERR_JOSE_GENERIC" ||
-                (err instanceof TypeError && token)
-              ? "unavailable"
-              : "invalid";
+          err.code === "ORIGIN_MISMATCH"
+            ? "origin"
+            : err.code === "REPLAY"
+              ? "replayed"
+              : err.code === "ERR_JWT_EXPIRED"
+                ? "expired"
+                : err.code === "ERR_JWKS_TIMEOUT" ||
+                    err.code === "ERR_JOSE_GENERIC" ||
+                    (err instanceof TypeError && token)
+                  ? "unavailable"
+                  : "invalid";
       }
     }
     record(
