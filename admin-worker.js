@@ -117,6 +117,14 @@ export async function handle(req, e, auth = authenticate) {
     if (!span) return reply({}, 400);
     if (!/^[a-f0-9]{32}$/i.test(e.CF_ACCOUNT_ID) || !e.CF_ANALYTICS_TOKEN)
       return reply({}, 503);
+    const apps = e.DB
+      ? (await e.DB.prepare("SELECT id,metric_key FROM apps ORDER BY id").all())
+          .results
+      : [];
+    const id = url.searchParams.get("app");
+    const filter = apps.find((a) => a.id === id)?.metric_key;
+    if (id && !/^[a-f0-9]{24}$/.test(filter)) return reply({}, 400);
+    const clause = id ? " AND blob6 = '" + filter + "'" : "";
     const step = span === 3600 ? 300 : span === 86400 ? 3600 : 21600;
     const end = Math.floor(Date.now() / 1000),
       start = end - span;
@@ -129,13 +137,19 @@ export async function handle(req, e, auth = authenticate) {
         redirect: "error",
         signal: AbortSignal.timeout(12000),
         headers: { Authorization: "Bearer " + e.CF_ANALYTICS_TOKEN },
-        body: `SELECT intDiv(toUInt32(timestamp)-${start},${step}) AS bucket,blob1,blob2,blob3,blob4,SUM(_sample_interval) AS events FROM edgecheck_events WHERE timestamp >= toDateTime(${start}) AND timestamp < toDateTime(${end}) GROUP BY bucket,blob1,blob2,blob3,blob4 FORMAT JSON`,
+        body: `SELECT intDiv(toUInt32(timestamp)-${start},${step}) AS bucket,blob1,blob2,blob3,blob4,SUM(_sample_interval) AS events FROM edgecheck_events WHERE timestamp >= toDateTime(${start}) AND timestamp < toDateTime(${end})${clause} GROUP BY bucket,blob1,blob2,blob3,blob4 FORMAT JSON`,
       },
     );
     if (!r.ok) throw Error();
     const { data } = await r.json();
     if (!Array.isArray(data)) throw Error();
-    return reply({ start, step, count: span / step, data });
+    return reply({
+      start,
+      step,
+      count: span / step,
+      data,
+      apps: apps.map((a) => a.id),
+    });
   } catch {
     return reply({ error: "service" }, 502);
   }

@@ -52,6 +52,19 @@ export function demo(path, value) {
     return {};
   }
   if (path === "/api/settings") return (prefs = { ...prefs, ...value });
+  const u = new URL(path, "https://demo.invalid");
+  const apps = [
+    ...new Set(["viewer", "cms", ...registry.apps.map((a) => a.id)]),
+  ];
+  const filter = u.searchParams.get("app");
+  const weight = filter
+    ? filter === "viewer"
+      ? 0.8
+      : filter === "cms"
+        ? 0.2
+        : 0
+    : 1;
+  path = u.searchParams.get("range");
   const [count, step] = path.endsWith("24h")
     ? [24, 3600]
     : path.endsWith("7d")
@@ -75,7 +88,8 @@ export function demo(path, value) {
         blob3: blob4 === "route2" ? "monitor" : "enforce",
         blob4,
         events: Math.round(
-          (n *
+          (weight *
+            n *
             (1.3 +
               0.55 * Math.sin(bucket * 0.6) +
               0.32 * Math.cos(bucket * 1.9)) *
@@ -86,7 +100,8 @@ export function demo(path, value) {
     }
   }
   return {
-    data,
+    data: weight ? data : [],
+    apps,
     step,
     count,
     start: Math.floor(Date.now() / 1000) - count * step,

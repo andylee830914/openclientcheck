@@ -13,6 +13,7 @@ const pair = { siteKey: "public", secret: "real" };
 async function fixture() {
   const db = new DatabaseSync(":memory:");
   db.exec(readFileSync("migrations/0001_apps.sql", "utf8"));
+  db.exec(readFileSync("migrations/0002_policies.sql", "utf8"));
   function prepare(sql) {
     const s = db.prepare(sql);
     let args = [];
@@ -58,8 +59,13 @@ async function fixture() {
       env,
       async () => {},
     );
-  const call = (id, debugToken) => {
-    const body = JSON.stringify({ appId: id, response: "fake", debugToken });
+  const call = (id, debugToken, extras = {}) => {
+    const body = JSON.stringify({
+      appId: id,
+      response: "fake",
+      debugToken,
+      ...extras,
+    });
     return worker.fetch(
       new Request(ISSUER + "/exchange?appId=" + id, {
         method: "POST",
@@ -285,4 +291,179 @@ test("opt-in refresh runs at half life, then stops on teardown", async (t) => {
   client.stop();
   t.mock.timers.tick(600000);
   assert.equal(count, 2);
+});
+import { appGuard } from "../guard.js";
+import { cleanup } from "../replay.js";
+const validProof = (t) =>
+  t.mock.method(globalThis, "fetch", async () =>
+    Response.json({
+      success: true,
+      hostname: "viewer.example",
+      action: "edgecheck",
+    }),
+  );
+test("limited tokens are unique, action bound and consumed once even in monitor mode", async (t) => {
+  validProof(t);
+  const { manage, call, keys, env, db } = await fixture();
+  await manage({ ...viewer, mode: "monitor" });
+  const opts = { appId: "viewer", issuer: ISSUER, keys: await keys() };
+  const protect = appGuard(env, { ...opts, action: "notebook.generate" });
+  const request = (token) =>
+    new Request("https://api.example", {
+      headers: token ? { origin, "X-App-Check": token } : { origin },
+    });
+  const regular = await (await call("viewer")).json();
+  assert.equal((await protect(request(regular.token))).allow, false);
+  assert.equal((await protect(request())).allow, false);
+  assert.equal((await appGuard(env, opts)(request())).allow, true);
+  const limited = await (
+    await call("viewer", undefined, { action: "notebook.generate" })
+  ).json();
+  assert.equal(limited.expiresIn, 60);
+  const req = request(limited.token);
+  const wrong = req.clone();
+  wrong.headers.set("Origin", "https://other.example");
+  assert.equal((await protect(wrong)).result, "origin");
+  await assert.rejects(verifier(ISSUER, "viewer", opts.keys)(limited.token));
+  assert.equal(
+    (await appGuard(env, { ...opts, action: "other" })(req)).allow,
+    false,
+  );
+  const results = await Promise.all(
+    Array.from({ length: 12 }, () => protect(req)),
+  );
+  assert.equal(results.filter((r) => r.allow).length, 1);
+  assert.equal(results.filter((r) => r.result === "replayed").length, 11);
+  assert.equal(db.prepare("select count(*) n from spent_tokens").get().n, 1);
+  db.exec("UPDATE spent_tokens SET expires=0");
+  await cleanup(env);
+  assert.equal(db.prepare("select count(*) n from spent_tokens").get().n, 0);
+  db.exec("DROP TABLE spent_tokens");
+  assert.equal((await protect(req)).allow, false);
+  await manage({ ...viewer, enabled: false, revision: 1 });
+  assert.equal(
+    (await appGuard(env, opts)(request(regular.token))).allow,
+    false,
+  );
+});
+test("managed policies control TTL, refresh, limits and per-app metrics", async (t) => {
+  validProof(t);
+  const { manage, call, env, keys } = await fixture();
+  for (const bad of [
+    { mode: "unknown" },
+    { rpm: 99 },
+    { refresh: 1 },
+    { ttl: 3601 },
+    { ttl: 119 },
+  ])
+    assert.equal((await manage({ ...viewer, ...bad })).status, 400);
+  const points = [];
+  env.METRICS_ENABLED = "true";
+  env.METRICS = { writeDataPoint: (v) => points.push(v) };
+  let key;
+  env.LIMIT_HIGH = {
+    limit: async (v) => {
+      key = v.key;
+      return { success: true };
+    },
+  };
+  await manage({ ...viewer, ttl: 3600, refresh: true, rpm: 60 });
+  await manage({ ...viewer, id: "cms" });
+  const r = await (await call("viewer")).json();
+  assert.equal(r.expiresIn, 3600);
+  assert.equal(r.autoRefresh, true);
+  assert.match(key, /^viewer:/);
+  await verifier(ISSUER, "viewer", await keys())(r.token);
+  await call("cms");
+  assert.match(points[0].blobs[5], /^[0-9a-f]{24}$/);
+  assert.notEqual(points[0].blobs[5], points[1].blobs[5]);
+  env.LIMIT_HIGH.limit = async () => ({ success: false });
+  assert.equal((await call("viewer")).status, 429);
+  assert.equal((await call("cms")).status, 200);
+});
+test("limited SDK never shares pending or cached proofs", async (t) => {
+  let n = 0;
+  t.mock.method(globalThis, "fetch", async (_, opts) => {
+    const { action } = JSON.parse(opts.body);
+    return Response.json({
+      token: (action || "regular") + ++n,
+      expiresIn: action ? 60 : 600,
+    });
+  });
+  const client = createAppCheck({
+    issuer: ISSUER,
+    appId: "viewer",
+    challenge: async () => "proof",
+  });
+  const regular = await client.getToken();
+  const out = await Promise.all([
+    client.getLimitedUseToken("write"),
+    client.getLimitedUseToken("write"),
+  ]);
+  assert.notEqual(...out);
+  assert.equal(await client.getToken(), regular);
+  await assert.rejects(client.getLimitedUseToken(""));
+});
+test("analytics query resolves an app to an internal label before querying", async (t) => {
+  const { env, manage } = await fixture();
+  await manage(viewer);
+  let sql;
+  t.mock.method(globalThis, "fetch", async (_, opts) => {
+    sql = opts.body;
+    return Response.json({ data: [] });
+  });
+  const get = (id) =>
+    handle(
+      new Request(admin + "/api/stats?range=24h&app=" + encodeURIComponent(id)),
+      { ...env, CF_ACCOUNT_ID: "a".repeat(32), CF_ANALYTICS_TOKEN: "test" },
+      async () => ({}),
+    );
+  assert.equal((await get("unknown")).status, 400);
+  const data = await (await get("viewer")).json();
+  assert.deepEqual(data.apps, ["viewer"]);
+  assert.match(sql, /blob6 = '[0-9a-f]{24}'/);
+  assert.ok(!sql.includes("viewer"));
+});
+test("static policies work without D1 and reject one-time issuance", async (t) => {
+  validProof(t);
+  const { env, call } = await fixture();
+  delete env.DB;
+  Object.assign(env, {
+    APP_ID: "viewer",
+    ORIGINS: origin,
+    TURNSTILE_SECRET: "real",
+    SITE_KEY: "public",
+    TOKEN_TTL_SECONDS: 300,
+    CHECK_MODE: "monitor",
+  });
+  assert.equal((await (await call("viewer")).json()).expiresIn, 300);
+  assert.equal(
+    (await call("viewer", undefined, { action: "generate" })).status,
+    400,
+  );
+  assert.equal(
+    (await worker.fetch(new Request(ISSUER + "/protected"), env)).status,
+    200,
+  );
+  env.CHECK_MODE = "enforce";
+  assert.equal(
+    (await worker.fetch(new Request(ISSUER + "/protected"), env)).status,
+    401,
+  );
+});
+test("streaming requests without a content length still enforce the actual byte limit", async (t) => {
+  validProof(t);
+  const { manage, env } = await fixture();
+  await manage(viewer);
+  const post = (response) =>
+    worker.fetch(
+      new Request(ISSUER + "/exchange?appId=viewer", {
+        method: "POST",
+        headers: { origin, "Content-Type": "application/json" },
+        body: JSON.stringify({ appId: "viewer", response }),
+      }),
+      env,
+    );
+  assert.equal((await post("ok")).status, 200);
+  assert.equal((await post("大".repeat(1500))).status, 413);
 });
