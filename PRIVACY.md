@@ -33,3 +33,13 @@ publishing small groups. Do not treat these events as guaranteed anonymous.
 [Turnstile notice](https://www.cloudflare.com/turnstile-privacy-policy/) ·
 [Retention](https://developers.cloudflare.com/analytics/analytics-engine/limits/) ·
 [SQL API](https://developers.cloudflare.com/analytics/analytics-engine/get-started/)
+
+## Admin console
+
+Cloudflare Access handles administrator identities and may retain sign-in
+logs separately. Review access policies, retention and account permissions.
+The console checks the signed Access identity but does not write admin email
+to analytics or KV. Optional KV stores two installation-wide booleans under
+the metrics key until changed or deleted. KV changes can take time to propagate.
+The dashboard reads aggregate buckets only. Do not publish the admin hostname
+without a restrictive policy covering every path.

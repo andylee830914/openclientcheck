@@ -1,4 +1,4 @@
-# EdgeCheck · 0.2.0
+# EdgeCheck · 0.3.0
 
 Protect anonymous web APIs with one Cloudflare Worker and Turnstile.
 No database, no Firebase project, no user account. Verify short-lived
@@ -140,3 +140,53 @@ Issuer success counts issued tokens over exchange attempts, including
 malformed and rate-limited requests. API success counts verified proofs over
 checks, even in monitor mode. Neither measures unique people. Writes are
 best effort. A missing dataset before the first write can cause query errors.
+
+## v0.3 · Kumo admin console
+
+Use Node 24 and run `npm ci`, then `npm run admin:demo`. The Vite development
+server uses synthetic data and in-memory preferences. Keep it on localhost.
+Use `npm run admin:build` to compile the production UI. The admin Worker
+is independent from the public issuer and the CLI report still works.
+
+### Deploy privately
+
+1. Create a Cloudflare Access self-hosted application covering the entire admin
+   hostname, with an allow policy limited to administrators. Configure an
+   admin-only custom domain in wrangler.admin.json, for example
+   `"routes":[{"pattern":"admin.example.com","custom_domain":true}]`.
+   Keep workers.dev and preview URLs disabled. Use a separate hostname from
+   the public issuer and exclude this admin domain from the issuer allowlist.
+2. Fill in ACCESS_ISSUER (https://TEAM.cloudflareaccess.com without trailing slash),
+   ACCESS_AUD (the Access application's audience tag) and CF_ACCOUNT_ID.
+   The Worker verifies Access JWTs before serving assets or APIs. Every admitted
+   user can change preferences when the optional KV binding is present.
+3. Run `npm run admin:deploy` and set the dedicated account-scoped Analytics
+   Read secret via `npx wrangler secret put CF_ANALYTICS_TOKEN -c wrangler.admin.json`.
+   Never add this credential to Vite, the issuer or a tracked config.
+   Use one edgecheck_events dataset per installation. If renamed, change
+   the static dataset in admin-worker.js and report.js together.
+4. Confirm anonymous access is denied and the permitted admin sees real data.
+   The dashboard groups sampled results over 1 hour, 24 hours or 7 days.
+   No demo fallback appears in production. Empty data may mean no events.
+   The console does not change enforcement policy or signing keys.
+
+### Optional shared controls
+
+No KV is required to view statistics. To enable editing, provision a dedicated
+KV namespace and add the same top-level entry to wrangler.admin.json and
+wrangler.metrics.json, replacing the ID.
+
+```json
+"kv_namespaces": [{"binding":"SETTINGS","id":"YOUR_NAMESPACE_ID"}]
+```
+
+Deploy the issuer with the metrics config and the admin separately. With
+SETTINGS bound, an absent preference or read error disables collection.
+An explicit save overrides static metrics flags. Workers KV is eventually
+consistent. Allow time for changes to propagate. Reads add cost and latency
+to the issuer's exchange, config and protected endpoints. For external
+API Workers import withSettings from metrics.js and pass
+`await withSettings(env)` instead of env into apiCheck on each request.
+A METRICS binding is still needed to write. Switching off collection does
+not delete existing events. Remove SETTINGS only after setting the static
+flags to the desired values.

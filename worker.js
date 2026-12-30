@@ -1,3 +1,4 @@
+import { withSettings } from "./metrics.js";
 import { record, apiCheck } from "./metrics.js";
 import {
   SignJWT,
@@ -11,6 +12,10 @@ const local = "http://localhost:8787";
 const ttl = 600;
 export default {
   async fetch(req, env) {
+    if (
+      ["/exchange", "/protected", "/config"].includes(new URL(req.url).pathname)
+    )
+      env = await withSettings(env);
     try {
       return await route(req, env);
     } catch {

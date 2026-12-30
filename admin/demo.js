@@ -1,0 +1,43 @@
+let prefs = { enabled: true, sites: false, editable: true };
+export function demo(path, value) {
+  if (path === "/api/settings") return (prefs = { ...prefs, ...value });
+  const [count, step] = path.endsWith("24h")
+    ? [24, 3600]
+    : path.endsWith("7d")
+      ? [28, 21600]
+      : [12, 300];
+  const data = [];
+  for (let bucket = 0; bucket < count; bucket++) {
+    for (const [blob1, blob2, blob4, n] of [
+      ["issuer", "issued", "route0", 72],
+      ["issuer", "challenge", "route0", 3],
+      ["api", "verified", "route1", 242],
+      ["api", "verified", "route2", 170],
+      ["api", "missing", "route1", 7],
+      ["api", "expired", "route2", 4],
+      ["api", "invalid", "route2", 2],
+    ]) {
+      data.push({
+        bucket,
+        blob1,
+        blob2,
+        blob3: blob4 === "route2" ? "monitor" : "enforce",
+        blob4,
+        events: Math.round(
+          (n *
+            (1.3 +
+              0.55 * Math.sin(bucket * 0.6) +
+              0.32 * Math.cos(bucket * 1.9)) *
+            step) /
+            3600,
+        ),
+      });
+    }
+  }
+  return {
+    data,
+    step,
+    count,
+    start: Math.floor(Date.now() / 1000) - count * step,
+  };
+}

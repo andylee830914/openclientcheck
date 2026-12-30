@@ -96,3 +96,17 @@ export function apiCheck(
     };
   };
 }
+
+// Optional shared KV preferences. Without KV keep v0.2 behavior.
+export async function withSettings(env) {
+  if (!env.SETTINGS) return env;
+  let v;
+  try {
+    v = await env.SETTINGS.get("metrics", "json");
+  } catch {}
+  return {
+    ...env,
+    METRICS_ENABLED: v?.enabled === true ? "true" : "false",
+    METRICS_SITES: v?.sites === true ? "true" : "false",
+  };
+}

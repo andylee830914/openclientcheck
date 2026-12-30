@@ -1,0 +1,102 @@
+import { createRemoteJWKSet, jwtVerify } from "jose";
+let jwks, previous;
+export async function authenticate(req, e, keys) {
+  const issuer = e.ACCESS_ISSUER;
+  if (
+    !/^https:\/\/[a-z0-9-]+\.cloudflareaccess\.com$/.test(issuer) ||
+    !e.ACCESS_AUD ||
+    e.ACCESS_AUD === "REPLACE"
+  )
+    throw Error();
+  if (previous !== issuer) {
+    jwks = createRemoteJWKSet(new URL("/cdn-cgi/access/certs", issuer));
+    previous = issuer;
+  }
+  await jwtVerify(req.headers.get("Cf-Access-Jwt-Assertion"), keys || jwks, {
+    issuer,
+    audience: e.ACCESS_AUD,
+    algorithms: ["RS256"],
+    requiredClaims: ["exp", "sub", "email"],
+  });
+}
+export async function handle(req, e, auth = authenticate) {
+  const reply = (obj, status = 200) =>
+    Response.json(obj, {
+      status,
+      headers: { "Cache-Control": "private, no-store" },
+    });
+  try {
+    await auth(req, e);
+  } catch {
+    return reply({ error: "access" }, 403);
+  }
+  const url = new URL(req.url);
+  try {
+    if (url.pathname === "/api/settings") {
+      if (!e.SETTINGS) return reply({ editable: false });
+      if (req.method === "PUT") {
+        if (
+          req.headers.get("Origin") !== url.origin ||
+          req.headers.get("Content-Type") !== "application/json"
+        )
+          return reply({}, 403);
+        const { enabled, sites } = await req.json();
+        if (
+          typeof enabled !== "boolean" ||
+          typeof sites !== "boolean" ||
+          (!enabled && sites)
+        )
+          return reply({}, 400);
+        await e.SETTINGS.put("metrics", JSON.stringify({ enabled, sites }));
+        return reply({ enabled, sites, editable: true });
+      }
+      const v = await e.SETTINGS.get("metrics", "json");
+      return reply({
+        editable: true,
+        enabled: v?.enabled === true,
+        sites: v?.sites === true,
+      });
+    }
+    if (req.method !== "GET") return reply({}, 405);
+    if (url.pathname !== "/api/stats") {
+      const r = new Response(await e.UI.fetch(req));
+      r.headers.set("Cache-Control", "private, no-store");
+      r.headers.set(
+        "Content-Security-Policy",
+        "default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'",
+      );
+      return r;
+    }
+    const range = url.searchParams.get("range");
+    const span = new Map([
+      ["1h", 3600],
+      ["24h", 86400],
+      ["7d", 604800],
+    ]).get(range);
+    if (!span) return reply({}, 400);
+    if (!/^[a-f0-9]{32}$/i.test(e.CF_ACCOUNT_ID) || !e.CF_ANALYTICS_TOKEN)
+      return reply({}, 503);
+    const step = span === 3600 ? 300 : span === 86400 ? 3600 : 21600;
+    const end = Math.floor(Date.now() / 1000),
+      start = end - span;
+    const r = await fetch(
+      "https://api.cloudflare.com/client/v4/accounts/" +
+        e.CF_ACCOUNT_ID +
+        "/analytics_engine/sql",
+      {
+        method: "POST",
+        redirect: "error",
+        signal: AbortSignal.timeout(12000),
+        headers: { Authorization: "Bearer " + e.CF_ANALYTICS_TOKEN },
+        body: `SELECT intDiv(toUInt32(timestamp)-${start},${step}) AS bucket,blob1,blob2,blob3,blob4,SUM(_sample_interval) AS events FROM edgecheck_events WHERE timestamp >= toDateTime(${start}) AND timestamp < toDateTime(${end}) GROUP BY bucket,blob1,blob2,blob3,blob4 FORMAT JSON`,
+      },
+    );
+    if (!r.ok) throw Error();
+    const { data } = await r.json();
+    if (!Array.isArray(data)) throw Error();
+    return reply({ start, step, count: span / step, data });
+  } catch {
+    return reply({ error: "service" }, 502);
+  }
+}
+export default { fetch: (req, e) => handle(req, e) };
