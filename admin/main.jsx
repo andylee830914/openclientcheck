@@ -15,6 +15,7 @@ import "@cloudflare/kumo/styles/standalone";
 import "./style.css";
 import { summarize } from "../summary.js";
 
+const Trend = React.lazy(() => import("./Trend.jsx"));
 const dev = import.meta.env.DEV;
 async function api(path, value) {
   if (dev) return (await import("./demo.js")).demo(path, value);
@@ -58,13 +59,7 @@ function Stats({ report }) {
   const bars = Array.from({ length: count }, (_, i) => ({
     total: 0,
     pass: 0,
-    time: new Date((start + i * step) * 1000).toLocaleString("zh-TW", {
-      month: "numeric",
-      day: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
-      hour12: false,
-    }),
+    time: (start + i * step) * 1000,
   }));
   const reasons = new Map();
   let total = 0,
@@ -80,7 +75,7 @@ function Stats({ report }) {
       b.pass += n;
     } else reasons.set(d.blob2, (reasons.get(d.blob2) || 0) + n);
   }
-  const max = Math.max(1, ...bars.map((b) => b.total));
+
   const groups = summarize(rows.map((d) => ({ ...d, blob5: "site0" }))).sort(
     (a, b) => b.total - a.total,
   );
@@ -107,45 +102,9 @@ function Stats({ report }) {
       {total ? (
         <>
           <LayerCard className="box">
-            <div className="line">
-              <h2>請求趨勢</h2>
-              <small>
-                <i />
-                成功　
-                <i className="fail" />
-                未通過
-              </small>
-            </div>
-            <small>{fmt(max)}</small>
-            <div className="bars">
-              {bars.map((b) => (
-                <div
-                  className="col"
-                  key={b.time}
-                  tabIndex={0}
-                  aria-label={
-                    b.time + " 成功 " + b.pass + " 未通過 " + (b.total - b.pass)
-                  }
-                >
-                  <div
-                    className="fail"
-                    style={{ height: (100 * (b.total - b.pass)) / max + "%" }}
-                  />
-                  <div style={{ height: (100 * b.pass) / max + "%" }} />
-                  <span>
-                    {b.time}
-                    <br />
-                    成功 {fmt(b.pass)}
-                    <br />
-                    未通過 {fmt(b.total - b.pass)}
-                  </span>
-                </div>
-              ))}
-            </div>
-            <div className="line">
-              <small>{bars[0].time}</small>
-              <small>{bars.at(-1).time}</small>
-            </div>
+            <React.Suspense fallback={<p>載入圖表中…</p>}>
+              <Trend bars={bars} step={step} total={total} pass={pass} />
+            </React.Suspense>
           </LayerCard>
           <div className="split">
             <LayerCard className="box">

@@ -1,4 +1,4 @@
-# EdgeCheck · 0.5.0
+# EdgeCheck · 0.5.1
 
 Protect anonymous web APIs with one Cloudflare Worker and Turnstile.
 No database, no Firebase project, no user account. Verify short-lived
