@@ -24,7 +24,14 @@ npm run dev
 
 Open **http://localhost:8787**. Try the API with and without a token. Local development uses Turnstile test keys; never expose it publicly.
 
-For production, see [Deployment and operations](docs/deployment.md).
+## Deploy
+
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https%3A%2F%2Fgithub.com%2Fandylee830914%2Fedgecheck)
+
+The button installs the database-free single-app issuer in your own account.
+Prepare a Turnstile widget and a signing key first. The button becomes usable
+when the source repository is public. See [Deployment and operations](docs/deployment.md#deploy-to-cloudflare-with-the-button)
+for setup, managed mode, and the private admin console.
 
 ## Integrate
 

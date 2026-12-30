@@ -41,5 +41,6 @@
     "EXCHANGE_RPM": 30,
     "CHECK_MODE": "enforce",
     "AUTO_REFRESH": false
-  }
+  },
+  "preview_urls": false
 }
