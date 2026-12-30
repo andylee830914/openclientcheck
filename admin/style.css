@@ -85,58 +85,16 @@ strong {
   font-weight: 600;
   letter-spacing: -0.8px;
 }
-.bars {
+.trend-heading {
   display: flex;
-  gap: 1%;
-  height: 186px;
-  border-bottom: 1px solid #ddd;
-  background: repeating-linear-gradient(#e9edf3 0 1px, transparent 1px 25%);
-  margin-bottom: 6px;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
 }
-.col {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-  position: relative;
-}
-.col div,
-i {
-  background: #356beb;
-}
-.col div:first-child {
-  border-radius: 3px 3px 0 0;
-}
-i {
-  display: inline-block;
-  width: 9px;
-  height: 9px;
-  border-radius: 2px;
-  margin-right: 5px;
-}
-.col .fail,
-.fail {
-  background: #f79046;
-}
-.col span {
-  display: none;
-  position: absolute;
-  top: 12%;
-  left: 0;
-  color: white;
-  background: #202632;
-  z-index: 5;
-  white-space: nowrap;
-  padding: 9px;
-  border-radius: 7px;
-  font-size: 12px;
-}
-.col:nth-last-child(-n + 6) span {
-  left: auto;
-  right: 0;
-}
-.col:is(:hover, :focus) span {
-  display: block;
+.trend-heading h2 {
+  margin: 0;
 }
 .reason {
   padding: 7px 0;
@@ -158,9 +116,7 @@ i {
   strong {
     font-size: clamp(17px, 5vw, 24px);
   }
-  .bars {
-    height: 145px;
-  }
+
   small {
     font-size: 12px;
   }
