@@ -177,3 +177,112 @@ test("rotation prepublishes, overlaps and retires without leaking private materi
   await assert.rejects(final(old));
   await final(next);
 });
+import { createAppCheck } from "../public/sdk.js";
+test("custom service proofs are scoped to their app, origin and provider", async () => {
+  const { env, manage, call, keys } = await fixture();
+  assert.equal((await manage({ ...viewer, provider: "debug" })).status, 400);
+  assert.equal((await manage({ ...viewer, provider: "custom" })).status, 200);
+  assert.equal((await call("viewer")).status, 503);
+  let result = { success: true, origin, appId: "viewer" };
+  env.CUSTOM_PROVIDER = {
+    fetch: async (url, options) => {
+      assert.equal(url, "https://provider.internal/verify");
+      assert.deepEqual(JSON.parse(options.body), {
+        appId: "viewer",
+        origin,
+        proof: "fake",
+      });
+      return Response.json(result);
+    },
+  };
+  const { token } = await (await call("viewer")).json();
+  const set = await keys();
+  assert.equal(
+    (await verifier(ISSUER, "viewer", set, { provider: "custom" })(token))
+      .provider,
+    "custom",
+  );
+  await assert.rejects(verifier(ISSUER, "viewer", set)(token));
+  await assert.rejects(
+    verifier(ISSUER, "viewer", set, { debugOnly: true })(token),
+  );
+  for (const patch of [
+    { appId: "cms" },
+    { origin: "https://other.example" },
+    { success: "true" },
+    { success: false },
+  ]) {
+    result = { success: true, origin, appId: "viewer", ...patch };
+    assert.equal((await call("viewer")).status, 403);
+  }
+  env.CUSTOM_PROVIDER.fetch = async () => {
+    throw Error("offline");
+  };
+  assert.equal((await call("viewer")).status, 503);
+  assert.equal(
+    (await manage({ ...viewer, provider: "turnstile", revision: 1 })).status,
+    200,
+  );
+  assert.equal((await (await manage()).json()).apps[0].provider, "turnstile");
+});
+test("single-app service binding checks SDK contract and rejects provider switches", async (t) => {
+  const { env } = await fixture();
+  delete env.DB;
+  Object.assign(env, {
+    APP_ID: "viewer",
+    ORIGINS: origin,
+    PROVIDER: "custom",
+    CUSTOM_PROVIDER: {
+      fetch: async () =>
+        Response.json({ success: true, origin, appId: "viewer" }),
+    },
+  });
+  t.mock.method(globalThis, "fetch", async (url, opts) =>
+    worker.fetch(
+      new Request(url, {
+        ...opts,
+        headers: {
+          ...opts.headers,
+          origin,
+          "content-length": String(opts.body.length),
+        },
+      }),
+      env,
+    ),
+  );
+  const cfg = {
+    issuer: ISSUER,
+    appId: "viewer",
+    challenge: async () => "proof",
+  };
+  await assert.rejects(createAppCheck(cfg).getToken(), /400/);
+  assert.ok(await createAppCheck({ ...cfg, provider: "custom" }).getToken());
+  assert.throws(() =>
+    createAppCheck({ ...cfg, provider: "custom", challenge: undefined }),
+  );
+});
+test("opt-in refresh runs at half life, then stops on teardown", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  let count = 0;
+  t.mock.method(globalThis, "fetch", async () =>
+    Response.json({ token: "proof", expiresIn: 600 }),
+  );
+  const client = createAppCheck({
+    issuer: ISSUER,
+    appId: "viewer",
+    isTokenAutoRefreshEnabled: true,
+    challenge: async () => {
+      count++;
+      return "proof";
+    },
+  });
+  await client.getToken();
+  t.mock.timers.tick(299999);
+  assert.equal(count, 1);
+  t.mock.timers.tick(1);
+  await client.getToken();
+  assert.equal(count, 2);
+  client.stop();
+  t.mock.timers.tick(600000);
+  assert.equal(count, 2);
+});

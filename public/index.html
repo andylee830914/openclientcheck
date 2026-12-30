@@ -62,7 +62,7 @@
       color: #52605b;
     }
   </style>
-  <header><b>✓</b> EDGECHECK / 0.4</header>
+  <header><b>✓</b> EDGECHECK / 0.5</header>
   <h1>Try a protected API.</h1>
   <p>
     Compare the same request with and without a browser check. No account
@@ -114,6 +114,10 @@
     }
     try {
       const cfg = await (await fetch("/config" + location.search)).json();
+      if (cfg.provider === "custom")
+        throw Error(
+          "Use the custom app SDK to supply a proof. This demo requires Turnstile.",
+        );
       if (!cfg.siteKey) throw Error("Check Worker settings");
       document.querySelector("#mode").textContent =
         location.hostname === "localhost"

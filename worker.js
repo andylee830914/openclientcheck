@@ -1,4 +1,5 @@
-import { appFor, checkDebug } from "./registry.js";
+import { providers } from "./providers.js";
+import { appFor } from "./registry.js";
 import { publicKey } from "./keys.js";
 import { withSettings } from "./metrics.js";
 import { record, apiCheck } from "./metrics.js";
@@ -66,14 +67,8 @@ async function route(req, e) {
     }
     return Response.json(body, { status, headers });
   };
-  if (
-    !e.APP_ID ||
-    !e.TURNSTILE_SECRET ||
-    !e.SITE_KEY ||
-    (url.origin !== local &&
-      (/^[123]x000000/.test(e.TURNSTILE_SECRET) ||
-        e.TURNSTILE_SECRET === "REPLACE"))
-  )
+  const provider = e.PROVIDER ?? "turnstile";
+  if (!e.APP_ID || provider === "debug" || !providers.get(provider)?.ready(e))
     return reply({ error: "configuration" }, 503);
   if (origin && !allowed.includes(origin))
     return reply({ error: "origin" }, 403);
@@ -87,13 +82,14 @@ async function route(req, e) {
     return new Response(null, { status: 204, headers });
   if (path === "/config")
     return reply({
-      siteKey: e.SITE_KEY,
+      siteKey: provider === "turnstile" ? e.SITE_KEY : undefined,
+      provider,
       appId: e.APP_ID,
       metrics: e.METRICS_ENABLED === "true" && !!e.METRICS,
     });
   if (path === "/protected") {
     const check = apiCheck(
-      verifier(e.ISSUER, e.APP_ID, createLocalJWKSet(jwks)),
+      verifier(e.ISSUER, e.APP_ID, createLocalJWKSet(jwks), { provider }),
       e,
       { route: 1, origins: allowed },
     );
@@ -121,42 +117,39 @@ async function route(req, e) {
   )
     return reply({ error: "invalid_request" }, 400);
   const debug = Object.hasOwn(body, "debugToken");
-  if (debug) {
-    if (!(await checkDebug(e, body.debugToken)))
-      return reply({ error: "challenge" }, 403);
-  } else {
-    const res = await fetch(
-      "https://challenges.cloudflare.com/turnstile/v0/siteverify",
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          secret: e.TURNSTILE_SECRET,
-          response: body.response,
-        }),
-        signal: AbortSignal.timeout(6000),
-      },
-    );
-    if (!res.ok) return reply({ error: "provider" }, 503);
-    const result = await res.json();
-    const dummy =
-      url.origin === local &&
-      e.TURNSTILE_SECRET === "1x0000000000000000000000000000000AA";
-    if (result.success !== true) return reply({ error: "challenge" }, 403);
-    if (!dummy && result.hostname !== new URL(origin).hostname)
-      return reply({ error: "hostname" }, 403);
-    if (!dummy && result.action !== "edgecheck")
-      return reply({ error: "action" }, 403);
-  }
+  if (Object.hasOwn(body, "provider") && body.provider !== provider)
+    return reply({ error: "invalid_request" }, 400);
+  const selected = debug ? "debug" : provider;
+  const adapter = providers.get(selected);
+  if (!adapter.ready(e)) return reply({ error: "challenge" }, 403);
+  const decision = await adapter.verify(e, {
+    origin,
+    response: body.response,
+    debugToken: body.debugToken,
+  });
+  if (decision !== true)
+    return decision === "provider"
+      ? reply({ error: "provider" }, 503)
+      : reply(
+          {
+            error: ["action", "hostname"].includes(decision)
+              ? decision
+              : "challenge",
+          },
+          403,
+        );
   const lifetime = debug ? 120 : ttl;
   const token = await new SignJWT({
     origin,
-    provider: debug ? "debug" : "turnstile",
+    provider: selected,
   })
     .setProtectedHeader({
       alg: "ES256",
       kid,
-      typ: debug ? "edgecheck-debug+jwt" : "edgecheck+jwt",
+      typ:
+        selected === "turnstile"
+          ? "edgecheck+jwt"
+          : "edgecheck-" + selected + "+jwt",
     })
     .setIssuer(e.ISSUER)
     .setAudience(e.APP_ID)

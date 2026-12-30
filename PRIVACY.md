@@ -48,3 +48,8 @@ Managed mode adds D1 storage for app identifiers, origins, settings and
 debug-token digests, random IDs and expiration. Do not use personal names as
 app identifiers. Remove expired digests on schedule as described in README.
 No debug secret should appear in telemetry, URLs or screenshots.
+
+Custom provider deployments forward the provided proof, App ID and browser
+origin to a private service. Review its purposes, storage, logging, retention
+and transfer requirements before enabling it. Background renewal is opt-in
+and can trigger additional verification requests while a page is open.

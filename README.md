@@ -1,4 +1,4 @@
-# EdgeCheck · 0.4.0
+# EdgeCheck · 0.5.0
 
 Protect anonymous web APIs with one Cloudflare Worker and Turnstile.
 No database, no Firebase project, no user account. Verify short-lived
@@ -80,14 +80,14 @@ GET /config exposes only the public site key and app ID.
 
 ## Security boundaries
 
-- One app and one active signing key per Worker. Rotation can invalidate tokens
+- One active signing key per issuer. Skipping the rotation overlap can invalidate tokens
   and cause temporary failures while verifiers cache old keys.
 - A successful challenge does not prove code integrity or identity. Origin is
   a browser control, not a credential. A copied bearer token can be replayed
   until expiry. Never log it. Use separate authentication and authorization.
 - The exchange limiter is 30 requests per IP per minute per Cloudflare location.
   Tune it before events with shared Wi-Fi. Apply independent API rate limits.
-- No native attestation, persistent sessions, cross-tab coordination or admin UI.
+- No native attestation, persistent sessions, cross-tab coordination or native SDKs.
   No Firebase token compatibility. Turnstile remains a hosted dependency.
 - Tests mock Siteverify. Review and load-test before production use.
 
@@ -168,7 +168,7 @@ is independent from the public issuer and the CLI report still works.
 4. Confirm anonymous access is denied and the permitted admin sees real data.
    The dashboard groups sampled results over 1 hour, 24 hours or 7 days.
    No demo fallback appears in production. Empty data may mean no events.
-   The console does not change enforcement policy or signing keys.
+   Only the optional D1 registry controls app enrollment. Signing keys remain offline-managed.
 
 ### Optional shared controls
 
@@ -245,3 +245,50 @@ secrets file and config after EACH step. Verify the live JWKS each time.
 3. `npm run keys -- retire` clears EXTRA_PUBLIC_KEY and removes .next-key.
    Deploy and check that only the active key remains. Verify that any stale
    EXTRA_PUBLIC_KEY binding is removed if your deployment skips empty secrets.
+
+## v0.5 · Attestation providers
+
+The issuer selects the provider. Production defaults to Turnstile. Managed
+apps select it per app in the console. In single-app mode use PROVIDER in
+the issuer config. Debug is a separate development-only credential path.
+The backend checks signed token type and provider. The pre-v0.4 type with
+no provider claim is accepted only by the Turnstile verifier.
+
+### Bring your own verification service
+
+Deploy your own trusted Worker and bind it privately on the issuer:
+
+```json
+"services": [{"binding":"CUSTOM_PROVIDER","service":"my-attestation-service"}]
+```
+
+In single-app mode set PROVIDER to custom. In managed mode choose Custom
+in the admin console. No Turnstile key pair is needed for this app.
+A browser integrates a proof callback, while the backend pins the provider:
+
+```js
+// Browser
+const client = createAppCheck({
+  issuer, appId, provider: 'custom',
+  challenge: async () => obtainFreshProof()
+})
+// Backend
+const verify = verifier(issuer, appId, undefined, {provider:'custom'})
+```
+
+The issuer sends POST /verify through the binding with exactly
+`{appId, origin, proof}`. The proof must be a nonempty string up to 2048
+characters within the 4096-byte exchange request. The service must
+independently authenticate the proof, enforce expiry and replay protections,
+and validate its binding to the requested app and origin. Return HTTP 200
+with `{success:true,appId,origin}` only after verification. Return HTTP 200
+with `{success:false}` on invalid evidence. Service failures return a 503
+to the client. Never trust a client-supplied success flag. There is no
+fallback to another production provider.
+
+The browser demo covers Turnstile only. Custom deployments must supply their
+own proof service and browser adapter. The service receives no cookies or
+debug secrets from EdgeCheck. Review its data handling separately. Use a
+new app ID for a migration that requires simultaneous support for different
+proof types. The built-in /protected endpoint is a demonstration, not a
+replacement for pinning your own backend's issuer, app ID and provider.
