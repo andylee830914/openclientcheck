@@ -1,5 +1,27 @@
+const registry = { managed: true, apps: [], tokens: [] };
 let prefs = { enabled: true, sites: false, editable: true };
 export function demo(path, value) {
+  if (path === "/api/apps") {
+    if (!value) return { ...registry };
+    const { op, id, token, ...rest } = value;
+    if (op === "save") {
+      registry.apps = registry.apps
+        .filter((a) => a.id !== id)
+        .concat({ ...rest, id, revision: rest.revision + 1 });
+      registry.tokens = registry.tokens.filter((t) => t.app !== id);
+    }
+    if (op === "issue") {
+      registry.tokens.push({
+        id: crypto.randomUUID(),
+        app: id,
+        expires: Date.now() + 3600000,
+      });
+      return { secret: "demo-only" };
+    }
+    if (op === "revoke")
+      registry.tokens = registry.tokens.filter((t) => t.id !== token);
+    return {};
+  }
   if (path === "/api/settings") return (prefs = { ...prefs, ...value });
   const [count, step] = path.endsWith("24h")
     ? [24, 3600]

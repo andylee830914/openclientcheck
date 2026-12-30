@@ -171,3 +171,12 @@ i {
     padding-top: 17px;
   }
 }
+.appform {
+  display: grid;
+  gap: 16px;
+  margin-bottom: 14px;
+  max-width: 680px;
+}
+.appform label {
+  width: 100%;
+}

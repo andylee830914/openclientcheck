@@ -4,7 +4,11 @@ export function createAppCheck({
   siteKey,
   container,
   challenge,
+  debugToken,
+  isTokenAutoRefreshEnabled = false,
 }) {
+  let refresh,
+    stopped = false;
   let cached,
     until = 0,
     pending;
@@ -28,21 +32,35 @@ export function createAppCheck({
     });
   }
   async function exchange() {
-    const response = await (challenge || render)();
+    const response = debugToken ? "debug" : await (challenge || render)();
     const start = Date.now();
-    const res = await fetch(issuer + "/exchange", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ appId, response }),
-      signal: AbortSignal.timeout(12000),
-    });
+    const res = await fetch(
+      issuer + "/exchange?appId=" + encodeURIComponent(appId),
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ appId, response, debugToken }),
+        signal: AbortSignal.timeout(12000),
+      },
+    );
     if (!res.ok) throw Error("Exchange failed (" + res.status + ")");
     const data = await res.json();
     until = start + (data.expiresIn - 60) * 1000;
+    if (!stopped && isTokenAutoRefreshEnabled) {
+      clearTimeout(refresh);
+      refresh = setTimeout(
+        () => client.getToken(true).catch(() => {}),
+        data.expiresIn * 500,
+      );
+    }
     cached = data.token;
     return cached;
   }
-  return {
+  const client = {
+    stop() {
+      stopped = true;
+      clearTimeout(refresh);
+    },
     getToken(force = false) {
       if (pending) return pending;
       if (!force && cached && Date.now() < until)
@@ -53,4 +71,5 @@ export function createAppCheck({
       return pending;
     },
   };
+  return client;
 }

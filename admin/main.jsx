@@ -1,3 +1,4 @@
+import { Apps } from "./Apps.jsx";
 import React, { useState, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -276,7 +277,13 @@ function App() {
   useEffect(() => {
     let live = true;
     update({});
-    api(page === "stats" ? "/api/stats?range=" + range : "/api/settings")
+    api(
+      page === "stats"
+        ? "/api/stats?range=" + range
+        : page === "apps"
+          ? "/api/apps"
+          : "/api/settings",
+    )
       .then((data) => live && update({ data, page }))
       .catch(() => live && update({ error: true }));
     return () => {
@@ -297,12 +304,22 @@ function App() {
       <main>
         <Tabs
           variant="segmented"
-          tabs={tabs({ stats: "驗證統計", settings: "管理設定" })}
+          tabs={tabs({
+            stats: "驗證統計",
+            apps: "應用程式",
+            settings: "管理設定",
+          })}
           value={page}
           onValueChange={set}
         />
         <div className="line title">
-          <h1>{page === "stats" ? "驗證統計" : "管理設定"}</h1>
+          <h1>
+            {page === "stats"
+              ? "驗證統計"
+              : page === "apps"
+                ? "應用程式"
+                : "管理設定"}
+          </h1>
           <div className="tools">
             {page === "stats" && (
               <Tabs
@@ -322,6 +339,8 @@ function App() {
           <p>載入中…</p>
         ) : page === "stats" ? (
           <Stats report={state.data} />
+        ) : page === "apps" ? (
+          <Apps key={tick} initial={state.data} api={api} />
         ) : (
           <Settings key={tick} initial={state.data} />
         )}

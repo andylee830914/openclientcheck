@@ -62,7 +62,7 @@
       color: #52605b;
     }
   </style>
-  <header><b>✓</b> EDGECHECK / 0.3</header>
+  <header><b>✓</b> EDGECHECK / 0.4</header>
   <h1>Try a protected API.</h1>
   <p>
     Compare the same request with and without a browser check. No account
@@ -108,12 +108,12 @@
     }
     const out = document.querySelector("#out");
     async function call(headers) {
-      const r = await fetch("/protected", { headers });
+      const r = await fetch("/protected" + location.search, { headers });
       out.textContent =
         "HTTP " + r.status + "\n" + JSON.stringify(await r.json(), null, 2);
     }
     try {
-      const cfg = await (await fetch("/config")).json();
+      const cfg = await (await fetch("/config" + location.search)).json();
       if (!cfg.siteKey) throw Error("Check Worker settings");
       document.querySelector("#mode").textContent =
         location.hostname === "localhost"
