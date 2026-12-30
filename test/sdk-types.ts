@@ -25,6 +25,7 @@ const verify = createRequestVerifier({
   issuer,
   appId,
   origins: ["https://app.example.com"],
+  headerName: "X-Firebase-AppCheck",
 });
 const app = new Hono<{ Variables: EdgeCheckVariables }>();
 app.use(

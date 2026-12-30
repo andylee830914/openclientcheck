@@ -113,3 +113,5 @@ The test uses the official Firebase SDK in Chromium, the real issuer and verifie
 an in-memory SQLite representation of D1, and mocked Turnstile verification.
 It checks IndexedDB persistence across reload, forced refresh and limited-use
 replay rejection. It does not contact production. It is not part of default CI.
+
+For a migration from an API expecting a different credential header, specify the trusted `headerName: "X-Firebase-AppCheck"` option on `createRequestVerifier`, `edgeCheck`, `apiCheck` or `appGuard`. The default remains `X-App-Check`; do not accept both implicitly or weaken token validation. Configure the corresponding header in your API's CORS policy.

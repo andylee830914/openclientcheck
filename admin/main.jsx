@@ -163,7 +163,11 @@ function Stats({ report }) {
           </div>
         </>
       ) : (
-        <p>No data for this period. Enable metrics and send requests.</p>
+        <p>
+          {report.metricsAvailable === false
+            ? "Analytics is not configured for this installation. App and signing-key management remain available."
+            : "No data for this period. Enable metrics and send requests."}
+        </p>
       )}
       <small>
         Estimates use sampling weights and local time. Monitor mode applies to

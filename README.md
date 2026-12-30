@@ -97,6 +97,7 @@ export async function handler(request) {
 ## Documentation
 
 - [Deployment and operations](docs/deployment.md)
+- [Isolated staging validation](docs/staging.md)
 - [SDK integration](docs/sdk.md)
 - [Privacy and deployment responsibilities](PRIVACY.md)
 - [Agent access proposal](docs/agent-access.md) (research only)
