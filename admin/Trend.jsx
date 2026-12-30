@@ -24,12 +24,12 @@ echarts.use([
   CanvasRenderer,
 ]);
 const fmt = (n) => n.toLocaleString("en-US");
-const clock = new Intl.DateTimeFormat("zh-TW", {
+const clock = new Intl.DateTimeFormat("en-US", {
   hour: "2-digit",
   minute: "2-digit",
   hour12: false,
 });
-const day = new Intl.DateTimeFormat("zh-TW", {
+const day = new Intl.DateTimeFormat("en-US", {
   month: "numeric",
   day: "numeric",
 });
@@ -37,12 +37,12 @@ const stamp = (t) => day.format(t) + " " + clock.format(t);
 export default function Trend({ bars, step, total, pass }) {
   const data = [
     {
-      name: "成功",
+      name: "Successful",
       color: ChartPalette.categorical(0),
       data: bars.map((b) => [b.time, b.pass]),
     },
     {
-      name: "未通過",
+      name: "Failed",
       color: ChartPalette.semantic("Warning"),
       data: bars.map((b) => [b.time, b.total - b.pass]),
     },
@@ -50,7 +50,7 @@ export default function Trend({ bars, step, total, pass }) {
   return (
     <>
       <div className="trend-heading">
-        <h2>請求趨勢</h2>
+        <h2>Request trend</h2>
         <div className="tools">
           {data.map((s, i) => (
             <ChartLegend.SmallItem
@@ -78,7 +78,7 @@ export default function Trend({ bars, step, total, pass }) {
             : stamp(t + step * 1000))
         }
         tooltipValueFormat={fmt}
-        ariaDescription={`每 ${step / 60} 分鐘的請求，成功 ${pass}，未通過 ${total - pass}`}
+        ariaDescription={`Requests per ${step / 60} minutes: ${pass} successful, ${total - pass} failed`}
       />
     </>
   );

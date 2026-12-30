@@ -465,5 +465,5 @@ test("streaming requests without a content length still enforce the actual byte 
       env,
     );
   assert.equal((await post("ok")).status, 200);
-  assert.equal((await post("大".repeat(1500))).status, 413);
+  assert.equal((await post("\u5927".repeat(1500))).status, 413);
 });
