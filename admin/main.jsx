@@ -39,20 +39,20 @@ const fmt = (n) => n.toLocaleString("en-US");
 const tabs = (values) =>
   Object.entries(values).map(([value, label]) => ({ value, label }));
 const msgs = {
-  issued: "已簽發",
-  verified: "驗證成功",
-  replayed: "重複使用",
-  missing: "缺少票證",
-  invalid: "無效票證",
-  expired: "票證過期",
-  origin: "來源不符",
-  challenge: "挑戰失敗",
-  rate_limit: "流量限制",
-  hostname: "網域不符",
-  action: "動作不符",
-  provider: "服務異常",
-  unavailable: "無法驗證",
-  invalid_request: "格式錯誤",
+  issued: "Issued",
+  verified: "Verified",
+  replayed: "Replay detected",
+  missing: "Missing token",
+  invalid: "Invalid token",
+  expired: "Expired token",
+  origin: "Origin mismatch",
+  challenge: "Challenge failed",
+  rate_limit: "Rate limited",
+  hostname: "Hostname mismatch",
+  action: "Action mismatch",
+  provider: "Provider error",
+  unavailable: "Verification unavailable",
+  invalid_request: "Invalid request",
 };
 function Stats({ report }) {
   const [stage, set] = useState("api");
@@ -85,15 +85,18 @@ function Stats({ report }) {
     <>
       <Tabs
         variant="underline"
-        tabs={tabs({ api: "API 驗票", issuer: "票證簽發" })}
+        tabs={tabs({ api: "API verification", issuer: "Token issuance" })}
         value={stage}
         onValueChange={set}
       />
       <div className="kpis">
         {[
-          ["請求總數", fmt(total)],
-          ["成功率", total ? ((100 * pass) / total).toFixed(2) + "%" : "—"],
-          ["未通過", fmt(total - pass)],
+          ["Total requests", fmt(total)],
+          [
+            "Success rate",
+            total ? ((100 * pass) / total).toFixed(2) + "%" : "—",
+          ],
+          ["Failed", fmt(total - pass)],
         ].map(([key, v]) => (
           <LayerCard key={key} className="box">
             <small>{key}</small>
@@ -104,20 +107,22 @@ function Stats({ report }) {
       {total ? (
         <>
           <LayerCard className="box">
-            <React.Suspense fallback={<p>載入圖表中…</p>}>
+            <React.Suspense fallback={<p>Loading chart…</p>}>
               <Trend bars={bars} step={step} total={total} pass={pass} />
             </React.Suspense>
           </LayerCard>
           <div className="split">
             <LayerCard className="box">
-              <h2>{stage === "api" ? "API 路由" : "簽發服務"}</h2>
+              <h2>{stage === "api" ? "API routes" : "Issuer"}</h2>
               <div style={{ overflowX: "auto" }}>
                 <Table>
                   <Table.Header>
                     <Table.Row>
-                      {["來源", "模式", "請求", "成功率"].map((h) => (
-                        <Table.Head key={h}>{h}</Table.Head>
-                      ))}
+                      {["Source", "Mode", "Requests", "Success rate"].map(
+                        (h) => (
+                          <Table.Head key={h}>{h}</Table.Head>
+                        ),
+                      )}
                     </Table.Row>
                   </Table.Header>
                   <Table.Body>
@@ -132,7 +137,7 @@ function Stats({ report }) {
                               g.mode === "monitor" ? "warning" : "success"
                             }
                           >
-                            {g.mode === "monitor" ? "觀察" : "強制"}
+                            {g.mode === "monitor" ? "Monitor" : "Enforce"}
                           </Badge>
                         </Table.Cell>
                         <Table.Cell>{fmt(g.total)}</Table.Cell>
@@ -144,8 +149,8 @@ function Stats({ report }) {
               </div>
             </LayerCard>
             <LayerCard className="box">
-              <h2>未通過原因</h2>
-              {!reasons.size && <small>沒有未通過的請求</small>}
+              <h2>Failure reasons</h2>
+              {!reasons.size && <small>No failed requests</small>}
               {[...reasons]
                 .sort((a, b) => b[1] - a[1])
                 .map(([k, n]) => (
@@ -158,10 +163,11 @@ function Stats({ report }) {
           </div>
         </>
       ) : (
-        <p>這段時間沒有統計資料，請確認已啟用收集並收到請求。</p>
+        <p>No data for this period. Enable metrics and send requests.</p>
       )}
       <small>
-        依採樣權重估算，時間採本機時區。觀察模式只放行一般請求，一次性票證始終強制驗證。
+        Estimates use sampling weights and local time. Monitor mode applies to
+        regular requests only; limited-use tokens always require verification.
       </small>
     </>
   );
@@ -171,10 +177,10 @@ function Settings({ initial }) {
     [status, show] = useState("");
   const change = (v) => {
     set(v);
-    show("尚未儲存");
+    show("Unsaved changes");
   };
   async function save() {
-    show("儲存中");
+    show("Saving…");
     try {
       set(
         await api("/api/settings", {
@@ -182,53 +188,60 @@ function Settings({ initial }) {
           sites: draft.sites,
         }),
       );
-      show(dev ? "已更新示範設定" : "已儲存，等待 KV 同步");
+      show(dev ? "Demo settings updated" : "Saved; waiting for KV propagation");
     } catch {
-      show("儲存失敗，請重試");
+      show("Could not save. Try again.");
     }
   }
   return (
     <LayerCard className="box">
-      <h2>統計與隱私</h2>
+      <h2>Metrics and privacy</h2>
       {initial.editable ? (
         <>
           <Switch
-            label="收集驗證事件"
+            label="Collect verification events"
             checked={draft.enabled}
             onCheckedChange={(enabled) =>
               change({ ...draft, enabled, sites: enabled && draft.sites })
             }
           />
-          <p>只影響接上同一組 KV 的服務。停用後，既有資料仍保留至到期。</p>
+          <p>
+            Applies to services using the same KV namespace. Disabling
+            collection does not delete existing events.
+          </p>
           <Switch
-            label="記錄來源網域代號"
+            label="Record origin labels"
             disabled={!draft.enabled}
             checked={draft.sites}
             onCheckedChange={(sites) => change({ ...draft, sites })}
           />
-          <p>只為成功事件附加允許清單中的序號。各服務必須使用相同順序。</p>
+          <p>
+            Only successful events include an allowlist index. Keep the origin
+            order consistent across services.
+          </p>
           <div className="line">
             <Button
               variant="primary"
-              disabled={status === "儲存中"}
+              disabled={status === "Saving…"}
               onClick={save}
             >
-              儲存設定
+              Save settings
             </Button>
             <small role="status">{status}</small>
           </div>
         </>
       ) : (
         <p>
-          目前由 Wrangler 管理設定。若要在此修改，請為管理端與簽發端綁定同一個
-          SETTINGS KV。
+          Settings are managed by Wrangler. Bind the same SETTINGS KV namespace
+          to the admin and issuer to edit them here.
         </p>
       )}
       <hr />
-      <h2>資料保留</h2>
+      <h2>Data retention</h2>
       <p>
-        Analytics Engine 保留事件三個月。事件含時間與結果，不寫入
-        IP、原始網域、網址或票證。
+        Analytics Engine retains events for three months. Events contain
+        timestamps and outcomes, not IP addresses, raw hostnames, URLs, or
+        tokens.
       </p>
     </LayerCard>
   );
@@ -272,7 +285,7 @@ function App() {
           <ShieldCheckIcon size={27} weight="fill" color="#2463eb" />
           EdgeCheck{" "}
           <Badge variant={dev ? "warning" : "outline"}>
-            {dev ? "示範資料" : "管理後台"}
+            {dev ? "Demo data" : "Admin console"}
           </Badge>
         </nav>
       </header>
@@ -280,10 +293,10 @@ function App() {
         <Tabs
           variant="segmented"
           tabs={tabs({
-            stats: "驗證統計",
-            apps: "應用程式",
-            keys: "金鑰",
-            settings: "管理設定",
+            stats: "Analytics",
+            apps: "Applications",
+            keys: "Keys",
+            settings: "Settings",
           })}
           value={page}
           onValueChange={set}
@@ -291,42 +304,49 @@ function App() {
         <div className="line title">
           <h1>
             {page === "stats"
-              ? "驗證統計"
+              ? "Analytics"
               : page === "apps"
-                ? "應用程式"
+                ? "Applications"
                 : page === "keys"
-                  ? "簽章金鑰"
-                  : "管理設定"}
+                  ? "Signing keys"
+                  : "Settings"}
           </h1>
           <div className="tools">
             {page === "stats" && (
               <Tabs
-                tabs={tabs({ "1h": "1 小時", "24h": "24 小時", "7d": "7 天" })}
+                tabs={tabs({
+                  "1h": "1 hour",
+                  "24h": "24 hours",
+                  "7d": "7 days",
+                })}
                 value={range}
                 onValueChange={choose}
               />
             )}
-            <Button aria-label="重新整理" onClick={() => reload(tick + 1)}>
+            <Button aria-label="Refresh" onClick={() => reload(tick + 1)}>
               <ArrowClockwiseIcon size={18} />
             </Button>
           </div>
         </div>
         {page === "stats" && apps.length > 0 && (
           <Select
-            aria-label="篩選應用程式"
+            aria-label="Filter applications"
             className="w-full"
             value={filter || "*"}
             items={Object.fromEntries([
-              ["*", "全部應用程式"],
+              ["*", "All applications"],
               ...apps.map((id) => [id, id]),
             ])}
             onValueChange={(v) => pick(v === "*" ? "" : (v ?? ""))}
           />
         )}
         {state.error ? (
-          <p role="alert">讀取失敗，請檢查登入狀態及服務設定後重新整理。</p>
+          <p role="alert">
+            Could not load data. Check your sign-in and service configuration,
+            then refresh.
+          </p>
         ) : state.page !== page ? (
-          <p>載入中…</p>
+          <p>Loading…</p>
         ) : page === "stats" ? (
           <Stats report={state.data} />
         ) : page === "apps" ? (

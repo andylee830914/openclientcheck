@@ -1,0 +1,34 @@
+{
+  "name": "@edgecheck/server",
+  "version": "0.7.0",
+  "description": "Pin and verify EdgeCheck JWTs in Node.js and Cloudflare Workers",
+  "type": "module",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/andylee830914/edgecheck.git",
+    "directory": "packages/server"
+  },
+  "files": [
+    "index.js",
+    "index.d.ts",
+    "*.js",
+    "LICENSE",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=24"
+  },
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "import": "./index.js"
+    }
+  },
+  "types": "index.d.ts",
+  "sideEffects": false,
+  "dependencies": {
+    "jose": "^6.3.1"
+  },
+  "private": true
+}

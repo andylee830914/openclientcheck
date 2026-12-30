@@ -2,18 +2,21 @@ import React, { useEffect, useState } from "react";
 import { Button, LayerCard, LayerDialog, Badge } from "@cloudflare/kumo";
 const actions = {
   initialize: [
-    "初始化金鑰",
-    "保留既有簽章金鑰。若尚無金鑰，簽發服務會產生第一把私鑰。",
+    "Initialize keys",
+    "Preserve the existing signing key. If none exists, the issuer creates its first private key.",
   ],
   stage: [
-    "預備新金鑰",
-    "產生一對新金鑰並公開新公鑰。簽發服務會繼續用目前的私鑰簽發。",
+    "Stage new key",
+    "Generate a new key pair and publish its public key. The issuer continues signing with the current key.",
   ],
   activate: [
-    "啟用新金鑰",
-    "所有 App 將使用新金鑰簽發。請先確認驗票服務均已更新公鑰快取。",
+    "Activate new key",
+    "All apps will use the new signing key. Confirm that every verifier has refreshed its public key cache.",
   ],
-  retire: ["移除舊公鑰", "舊公鑰將從 JWKS 移除。請先確認舊票證都已過期。"],
+  retire: [
+    "Retire old public key",
+    "Remove the retired key from JWKS. Confirm that every token signed by it has expired.",
+  ],
 };
 export function Keys({ initial, api }) {
   const [state, set] = useState(initial),
@@ -29,8 +32,8 @@ export function Keys({ initial, api }) {
     return (
       <LayerCard className="box">
         {state.denied
-          ? "此帳號沒有金鑰操作權限。"
-          : "尚未啟用伺服器金鑰管理。請確認 KEY_ADMIN 綁定、輪替模式及獨立的金鑰資料庫。"}
+          ? "You do not have permission to manage signing keys."
+          : "Managed signing keys are not enabled. Check the KEY_ADMIN binding, rotation mode, and dedicated key database."}
       </LayerCard>
     );
   const [label, hint] = actions[state.nextOp] || [];
@@ -52,22 +55,25 @@ export function Keys({ initial, api }) {
   return (
     <LayerCard className="box">
       <div className="line">
-        <h2>JWT 簽章金鑰</h2>
+        <h2>JWT signing keys</h2>
         <Badge variant="outline">
           {
             {
-              empty: "尚未初始化",
-              ready: "使用中",
-              staged: "新公鑰已公布",
-              overlap: "新舊公鑰並存",
+              empty: "Not initialized",
+              ready: "Active",
+              staged: "New public key published",
+              overlap: "Rotation overlap",
             }[state.phase]
           }
         </Badge>
       </div>
-      <p>此簽發服務的所有 App 共用金鑰。下方只顯示公開識別碼。</p>
+      <p>
+        All apps on this issuer share the signing ring. Only public key IDs
+        appear below.
+      </p>
       {[
-        ["目前簽發", state.active],
-        [state.phase === "staged" ? "待啟用" : "待移除", state.secondary],
+        ["Signing with", state.active],
+        [state.phase === "staged" ? "Staged" : "Retiring", state.secondary],
       ].map(
         ([title, id]) =>
           id && (
@@ -84,8 +90,8 @@ export function Keys({ initial, api }) {
           <p>{hint}</p>
           {wait > 0 && (
             <p role="timer">
-              最早可操作時間 {new Date(state.after).toLocaleString()}（剩餘{" "}
-              {wait} 秒）
+              Available from {new Date(state.after).toLocaleString("en-US")}{" "}
+              (remaining: {wait} seconds)
             </p>
           )}
           <Button
@@ -97,15 +103,15 @@ export function Keys({ initial, api }) {
           </Button>
           <LayerDialog.Root open={open} onOpenChange={toggle}>
             <LayerDialog.Content>
-              <LayerDialog.Title>{label}？</LayerDialog.Title>
+              <LayerDialog.Title>{label}?</LayerDialog.Title>
               <LayerDialog.Description>{hint}</LayerDialog.Description>
               <LayerDialog.Body>
                 <div className="tools">
                   <Button disabled={busy} onClick={() => toggle(false)}>
-                    取消
+                    Cancel
                   </Button>
                   <Button disabled={busy} variant="primary" onClick={run}>
-                    確認操作
+                    Confirm
                   </Button>
                 </div>
               </LayerDialog.Body>
@@ -114,10 +120,15 @@ export function Keys({ initial, api }) {
         </>
       ) : (
         <p>
-          已初始化。請將簽發服務的 KEY_MODE 設為 managed 並部署，再重新整理。
+          Initialized. Set KEY_MODE to managed on the issuer, deploy it, then
+          refresh.
         </p>
       )}
-      {error && <p role="alert">操作未確認，請重新整理查看最新狀態。</p>}
+      {error && (
+        <p role="alert">
+          Operation not confirmed. Refresh to check the current state.
+        </p>
+      )}
     </LayerCard>
   );
 }

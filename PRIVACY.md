@@ -1,10 +1,10 @@
-# Privacy review before deployment · 部署前隱私檢查
+# Privacy review before deployment
 
 These controls support a GDPR assessment. They do not establish compliance.
 
 | Flow | Processing and retention |
 | --- | --- |
-| Browser | The demo loads Turnstile on verification click. The SDK holds a reusable JWT in memory, valid 2–60 minutes (10 by default). No EdgeCheck tracking cookie or persistent browser storage. Review your own embedded script load timing. |
+| Browser | The demo loads Turnstile on verification click. The standalone SDK holds a reusable JWT in memory, valid 2–60 minutes (10 by default). The standalone SDK has no EdgeCheck tracking cookie or persistent browser storage. The optional Firebase adapter delegates caching to Firebase, which may persist reusable tokens in IndexedDB. Review your own embedded script load timing. |
 | Worker | Reads IP for rate limiting and checks Origin. Siteverify receives challenge and secret without an explicit remoteip field. The JWT contains origin, random jti, app, issuer and times. Keep tokens out of logs. |
 | Cloudflare | Network services and Turnstile still process network and browser signals. Cloudflare acts as processor for protection and controller for improving detection. Review its separate notices and retention. |
 | Optional Analytics Engine | One timestamped point per recorded decision. Fixed stage, result, mode, route number and site number. No IP, URL, raw hostname, user agent, token, JTI or account ID in the payload. Provider retention is three months. The 24-hour report does not shorten it. |
@@ -22,12 +22,12 @@ Never allocate sites or routes to individuals. Low-volume timestamps and
 labels can still be linked to other records. Avoid joining datasets or
 publishing small groups. Do not treat these events as guaranteed anonymous.
 
-## 部署者責任
+## Deployment responsibilities
 
-- 分別記錄防濫用與選用統計的目的、必要性及法律依據。如依賴正當利益，完成利益衡量。另評估各地終端設備規範及是否需事前同意。點擊驗證並不等於同意統計。
-- 在收集前提供自己的隱私告知，涵蓋控制者與聯絡方式、目的、法律依據、資料類別、接收方、境外傳輸、保存期限、權利與申訴管道。範例提示不能取代正式告知。
-- 確認 Cloudflare DPA、次處理者、跨境傳輸機制與必要的風險評估。沒有保證資料僅存放在歐盟。
-- 限制報表權限，設定匯出檔刪除期限，建立權利請求、事件通報與定期檢查程序。若需要逐筆刪除或更短保存期限，先不要開啟 Analytics Engine。
+- Document the purpose, necessity and lawful basis of abuse prevention and optional analytics separately. If relying on legitimate interests, perform a balancing assessment. Assess local device-storage rules and consent requirements. Verification is not consent to analytics.
+- Provide your own notice before collection covering the controller and contacts, purposes, lawful basis, data categories, recipients, international transfers, retention, rights and complaint channels. Example notices are not substitutes.
+- Review Cloudflare's DPA, subprocessors, transfer mechanisms and necessary risk assessments. EU-only storage is not guaranteed.
+- Restrict report access, set export deletion deadlines and establish procedures for rights requests, incidents and periodic reviews. If per-record deletion or shorter retention is needed, do not enable Analytics Engine.
 
 [GDPR](https://eur-lex.europa.eu/eli/reg/2016/679) ·
 [Turnstile notice](https://www.cloudflare.com/turnstile-privacy-policy/) ·
@@ -46,7 +46,7 @@ without a restrictive policy covering every path.
 
 Managed mode adds D1 storage for app identifiers, origins, settings and
 debug-token digests, random IDs and expiration. Do not use personal names as
-app identifiers. Remove expired digests on schedule as described in README.
+app identifiers. Remove expired digests on schedule as described in the deployment guide.
 No debug secret should appear in telemetry, URLs or screenshots.
 
 Custom provider deployments forward the provided proof, App ID and browser
@@ -60,7 +60,7 @@ identifiers and timing metadata. KEY_OPERATORS contains administrator email
 addresses. Keep deployment-specific configuration private and review the
 list regularly. Database backups may contain earlier encrypted key states.
 
-v0.6 adds an installation-local random app label in blob6 for managed apps
+Managed metrics use an installation-local random app label in blob6 for managed apps
 when metrics are enabled. It identifies the registered app, not an attendee.
 No action string or ticket identifier is written to Analytics Engine.
 A consumed one-time token stores only its random JTI and expiry in DB.

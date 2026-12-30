@@ -28,8 +28,9 @@ export function Apps({ initial, api }) {
   if (!data.managed)
     return (
       <LayerCard className="box">
-        <h2>單一應用程式模式</h2>目前使用 Worker 環境設定。請先完成 D1
-        遷移並在兩個 Worker 綁定 DB，再管理多個 App。
+        <h2>Single-app mode</h2>Settings are managed by the Worker
+        configuration. Apply D1 migrations and bind DB to both Workers to manage
+        multiple apps.
       </LayerCard>
     );
   const change = (d) => {
@@ -52,9 +53,11 @@ export function Apps({ initial, api }) {
       if (payload.op === "save") edit(blank);
       const next = await api("/api/apps");
       set(next);
-      show("已更新");
+      show("Updated");
     } catch {
-      show("無法完成更新，請檢查網址或重新整理確認設定。");
+      show(
+        "Update failed. Check the origins or refresh to confirm the settings.",
+      );
     } finally {
       lock(false);
     }
@@ -62,7 +65,7 @@ export function Apps({ initial, api }) {
   return (
     <>
       <LayerCard className="box">
-        <h2>{draft.revision ? "編輯應用程式" : "註冊應用程式"}</h2>
+        <h2>{draft.revision ? "Edit application" : "Register application"}</h2>
         <form
           className="appform"
           onSubmit={(e) => {
@@ -78,27 +81,28 @@ export function Apps({ initial, api }) {
             onChange={(e) => edit({ ...draft, id: e.target.value })}
           />
           <Input
-            label="允許來源（以逗號分隔）"
+            label="Allowed origins (comma-separated)"
             placeholder="https://viewer.example.com"
             value={draft.origins}
             onChange={(e) => edit({ ...draft, origins: e.target.value })}
           />
-          <div>驗證服務</div>
+          <div>Attestation provider</div>
           <Tabs
             value={draft.provider}
             onValueChange={(provider) => edit({ ...draft, provider })}
             tabs={[
               { value: "turnstile", label: "Turnstile" },
-              { value: "custom", label: "自訂 Provider" },
+              { value: "custom", label: "Custom provider" },
             ]}
           />
           {draft.provider === "custom" && (
             <small>
-              需先設定 CUSTOM_PROVIDER 服務綁定，並讓後端指定 custom 驗票。
+              Configure the CUSTOM_PROVIDER service binding and pin the custom
+              provider in your backend verifier.
             </small>
           )}
           <Input
-            label="一般票證有效秒數（120–3600）"
+            label="Token lifetime (120–3600 seconds)"
             type="number"
             min={120}
             max={3600}
@@ -106,11 +110,11 @@ export function Apps({ initial, api }) {
             onChange={(e) => edit({ ...draft, ttl: Number(e.target.value) })}
           />
           <Switch
-            label="預設在有效期過半時自動更新"
+            label="Auto-refresh at half the token lifetime by default"
             checked={draft.refresh}
             onCheckedChange={(refresh) => edit({ ...draft, refresh })}
           />
-          <div>每個 IP 每分鐘可換票次數</div>
+          <div>Exchanges per minute per IP</div>
           <Tabs
             value={String(draft.rpm)}
             tabs={[10, 30, 60].map((r) => ({
@@ -119,33 +123,35 @@ export function Apps({ initial, api }) {
             }))}
             onValueChange={(v) => edit({ ...draft, rpm: Number(v) })}
           />
-          <div>一般 API 驗票模式</div>
+          <div>Regular API verification mode</div>
           <Tabs
             value={draft.mode}
             tabs={[
-              { value: "enforce", label: "強制驗證" },
-              { value: "monitor", label: "觀察模式" },
+              { value: "enforce", label: "Enforce" },
+              { value: "monitor", label: "Monitor" },
             ]}
             onValueChange={(mode) => edit({ ...draft, mode })}
           />
           {draft.mode === "monitor" && (
             <small role="alert">
-              一般請求未通過也會放行。一次性票證仍強制驗證。
+              Failed regular checks are allowed. Limited-use tokens always
+              require verification.
             </small>
           )}
           <Switch
-            label="啟用 App"
+            label="Enable app"
             checked={draft.enabled}
             onCheckedChange={(enabled) => edit({ ...draft, enabled })}
           />
           <Switch
-            label="允許 Debug Token"
+            label="Allow debug tokens"
             checked={draft.debug}
             onCheckedChange={(debug) => edit({ ...draft, debug })}
           />
           <small>
-            請先在簽發端設定對應的憑證。編輯後會撤銷此 App 的全部 Debug
-            Token，已簽發的票證仍可用到過期。
+            Configure credentials on the issuer first. Editing this app revokes
+            all its debug secrets. Previously issued tokens remain valid until
+            expiry.
           </small>
           <div className="tools">
             <Button
@@ -153,11 +159,11 @@ export function Apps({ initial, api }) {
               type="submit"
               disabled={busy || !draft.id || !draft.origins}
             >
-              {draft.revision ? "儲存變更" : "註冊 App"}
+              {draft.revision ? "Save changes" : "Register app"}
             </Button>
             {!!draft.revision && (
               <Button type="button" onClick={() => change(blank)}>
-                取消
+                Cancel
               </Button>
             )}
           </div>
@@ -165,25 +171,25 @@ export function Apps({ initial, api }) {
         <div role="status">{message}</div>
         {secret && (
           <section>
-            <h2>請立即複製，一小時後失效</h2>
+            <h2>Copy now. Expires in one hour.</h2>
             <code style={{ overflowWrap: "anywhere" }}>{secret}</code>{" "}
-            <Button onClick={() => reveal("")}>隱藏</Button>
+            <Button onClick={() => reveal("")}>Hide</Button>
           </section>
         )}
       </LayerCard>
-      {!data.apps.length && <p>尚未註冊 App。</p>}
+      {!data.apps.length && <p>No registered applications.</p>}
       {data.apps.map((d) => (
         <LayerCard className="box" key={d.id}>
           <div className="line">
             <b>
-              {d.id} · {d.provider} · {d.ttl} 秒 ·{" "}
-              {d.mode === "enforce" ? "強制" : "觀察"}{" "}
+              {d.id} · {d.provider} · {d.ttl} sec ·{" "}
+              {d.mode === "enforce" ? "Enforce" : "Monitor"}{" "}
               <Badge variant={d.enabled ? "success" : "neutral"}>
-                {d.enabled ? "已啟用" : "停用"}
+                {d.enabled ? "Enabled" : "Disabled"}
               </Badge>
             </b>
             <Button disabled={busy} onClick={() => change(d)}>
-              編輯
+              Edit
             </Button>
           </div>
           <p style={{ overflowWrap: "anywhere" }}>{d.origins}</p>
@@ -194,7 +200,7 @@ export function Apps({ initial, api }) {
                 send({ op: "issue", id: d.id, revision: d.revision })
               }
             >
-              建立 Debug Token
+              Create debug token
             </Button>
           )}
           {data.tokens
@@ -202,14 +208,14 @@ export function Apps({ initial, api }) {
             .map((t) => (
               <div className="line reason" key={t.id}>
                 <small>
-                  {t.id.slice(0, 8)} · {new Date(t.expires).toLocaleString()}{" "}
-                  到期
+                  {t.id.slice(0, 8)} ·{" "}
+                  {new Date(t.expires).toLocaleString("en-US")} expires
                 </small>
                 <Button
                   disabled={busy}
                   onClick={() => send({ op: "revoke", id: d.id, token: t.id })}
                 >
-                  撤銷
+                  Revoke
                 </Button>
               </div>
             ))}
