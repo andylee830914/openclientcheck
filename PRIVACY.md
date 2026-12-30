@@ -43,3 +43,8 @@ to analytics or KV. Optional KV stores two installation-wide booleans under
 the metrics key until changed or deleted. KV changes can take time to propagate.
 The dashboard reads aggregate buckets only. Do not publish the admin hostname
 without a restrictive policy covering every path.
+
+Managed mode adds D1 storage for app identifiers, origins, settings and
+debug-token digests, random IDs and expiration. Do not use personal names as
+app identifiers. Remove expired digests on schedule as described in README.
+No debug secret should appear in telemetry, URLs or screenshots.

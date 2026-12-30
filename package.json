@@ -2,7 +2,7 @@
   "name": "edgecheck",
   "private": true,
   "type": "module",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "license": "Apache-2.0",
   "scripts": {
     "test": "node --test",
@@ -12,7 +12,8 @@
     "report": "node report.js",
     "admin:build": "vite build admin",
     "admin:demo": "vite admin --host 127.0.0.1",
-    "admin:deploy": "npm run admin:build && wrangler deploy -c wrangler.admin.json"
+    "admin:deploy": "npm run admin:build && wrangler deploy -c wrangler.admin.json",
+    "keys": "node rotate.js"
   },
   "dependencies": {
     "@cloudflare/kumo": "^2.22.0",

@@ -1,4 +1,4 @@
-# EdgeCheck · 0.3.0
+# EdgeCheck · 0.4.0
 
 Protect anonymous web APIs with one Cloudflare Worker and Turnstile.
 No database, no Firebase project, no user account. Verify short-lived
@@ -192,3 +192,56 @@ not delete existing events. Remove SETTINGS only after setting the static
 flags to the desired values.
 
 [Agent access proposal](docs/agent-access.md) — design only, not part of the released API.
+
+## v0.4 · Managed apps (optional)
+
+Without a DB binding the original single-app setup still works. To opt in:
+
+1. Create a dedicated D1 database. Add the same top-level
+   `"d1_databases":[{"binding":"DB","database_name":"edgecheck","database_id":"YOUR_ID"}]`
+   to the issuer config you use and wrangler.admin.json.
+   Run `npx wrangler d1 migrations apply DB --remote -c wrangler.admin.json`.
+2. Deploy the Access-protected admin first. Only grant access to trusted
+   operators. Register the existing APP_ID and origins before switching
+   the issuer. Store a JSON string in the issuer's APP_CREDENTIALS secret,
+   keyed by App ID, for example
+   `{"viewer":{"siteKey":"PUBLIC","secret":"PRIVATE"}}`.
+   Use a dedicated Turnstile widget per app. No provider secret goes to D1.
+3. Deploy the issuer. DB becomes authoritative with no fallback to an
+   unregistered app. APP_ID selects the default for older clients.
+   Use /?appId=viewer for the demo or /config?appId=viewer and
+   /protected?appId=viewer. The SDK adds appId to /exchange.
+   API backends must pin the intended audience independently of client input.
+   Analytics remain installation-wide. Disabling an app stops new issuance,
+   not offline verification of already issued tokens.
+4. Optionally set isTokenAutoRefreshEnabled to true on createAppCheck.
+   After the first getToken the SDK refreshes halfway through the lifetime.
+   Call stop() on teardown. A failed background attempt retries on demand.
+
+### Debug builds only
+
+Enable debug on a development app and issue a one-hour secret in the console.
+Pass debugToken to createAppCheck from a secure test harness. Never commit it,
+log it or ship it in public builds. Only the digest is stored. Use
+`verifier(issuer,appId,undefined,{debugOnly:true})` in a dedicated test
+backend. Normal verifiers reject debug JWTs and vice versa.
+Revocation or any app edit blocks new exchanges. Issued debug JWTs live
+for at most two minutes. Remove expired rows periodically with
+`DELETE FROM debug_tokens WHERE expires <= unixepoch()*1000`.
+
+### Manual signing key rotation
+
+One signing ring per issuer, shared across apps. Use the current private
+secrets.json on a trusted machine and keep a secure backup. Do not edit keys
+concurrently. Each command changes local files only. Deploy with the same
+secrets file and config after EACH step. Verify the live JWKS each time.
+
+1. `npm run keys -- stage` publishes a second public key on deploy.
+   Keep .next-key private. Wait for deployment and verifier caches to refresh
+   (at least the longest JWKS cache lifetime, including intermediaries).
+2. `npm run keys -- activate` signs with the new key on deploy. The previous
+   public key remains valid. Wait until all old tokens have expired, including
+   clock skew and deployment overlap.
+3. `npm run keys -- retire` clears EXTRA_PUBLIC_KEY and removes .next-key.
+   Deploy and check that only the active key remains. Verify that any stale
+   EXTRA_PUBLIC_KEY binding is removed if your deployment skips empty secrets.

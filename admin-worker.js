@@ -1,3 +1,4 @@
+import { manage } from "./registry.js";
 import { createRemoteJWKSet, jwtVerify } from "jose";
 let jwks, previous;
 export async function authenticate(req, e, keys) {
@@ -32,6 +33,7 @@ export async function handle(req, e, auth = authenticate) {
   }
   const url = new URL(req.url);
   try {
+    if (url.pathname === "/api/apps") return await manage(req, e, reply);
     if (url.pathname === "/api/settings") {
       if (!e.SETTINGS) return reply({ editable: false });
       if (req.method === "PUT") {
