@@ -190,3 +190,5 @@ API Workers import withSettings from metrics.js and pass
 A METRICS binding is still needed to write. Switching off collection does
 not delete existing events. Remove SETTINGS only after setting the static
 flags to the desired values.
+
+[Agent access proposal](docs/agent-access.md) — design only, not part of the released API.
