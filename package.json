@@ -18,7 +18,12 @@
     "sdk:check": "node scripts/sync-sdk.js --check",
     "typecheck": "tsc --noEmit --project tsconfig.sdk.json",
     "pack:check": "npm pack --workspaces --dry-run --ignore-scripts",
-    "test:browser": "node test/browser/firebase.mjs"
+    "test:browser": "node test/browser/firebase.mjs",
+    "staging:plan": "node scripts/staging-plan.js",
+    "staging:secrets": "node scripts/staging-secrets.js",
+    "staging:build": "vite build --config staging/vite.config.js",
+    "staging:smoke": "node scripts/staging-smoke.js",
+    "staging:test:browser": "node test/browser/staging.mjs"
   },
   "dependencies": {
     "@cloudflare/kumo": "^2.22.0",
