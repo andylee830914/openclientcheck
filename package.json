@@ -2,10 +2,10 @@
   "name": "edgecheck",
   "private": true,
   "type": "module",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "license": "Apache-2.0",
   "scripts": {
-    "test": "node --test",
+    "test": "npm run sdk:check && node --test test/*.js",
     "dev": "wrangler dev",
     "deploy": "wrangler deploy --secrets-file secrets.json",
     "setup": "node setup.js",
@@ -13,7 +13,12 @@
     "admin:build": "vite build admin",
     "admin:demo": "vite admin --host 127.0.0.1",
     "admin:deploy": "npm run admin:build && wrangler deploy -c wrangler.admin.json",
-    "keys": "node rotate.js"
+    "keys": "node rotate.js",
+    "sdk:sync": "node scripts/sync-sdk.js",
+    "sdk:check": "node scripts/sync-sdk.js --check",
+    "typecheck": "tsc --noEmit --project tsconfig.sdk.json",
+    "pack:check": "npm pack --workspaces --dry-run --ignore-scripts",
+    "test:browser": "node test/browser/firebase.mjs"
   },
   "dependencies": {
     "@cloudflare/kumo": "^2.22.0",
@@ -26,6 +31,17 @@
   "devDependencies": {
     "prettier": "^3.10.3",
     "vite": "^8.4.6",
-    "wrangler": "^4.177.0"
+    "wrangler": "^4.177.0",
+    "firebase": "13.5.0",
+    "hono": "^4.0.0",
+    "typescript": "7.0.2",
+    "@types/node": "^24.0.0",
+    "playwright": "1.66.0"
+  },
+  "workspaces": [
+    "packages/*"
+  ],
+  "engines": {
+    "node": ">=24"
   }
 }
