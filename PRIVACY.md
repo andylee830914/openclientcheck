@@ -53,3 +53,9 @@ Custom provider deployments forward the provided proof, App ID and browser
 origin to a private service. Review its purposes, storage, logging, retention
 and transfer requirements before enabling it. Background renewal is opt-in
 and can trigger additional verification requests while a page is open.
+
+Managed signing uses a separate issuer-only database. The current key ring
+is AES-GCM encrypted with a Workers Secret. The console reads public key
+identifiers and timing metadata. KEY_OPERATORS contains administrator email
+addresses. Keep deployment-specific configuration private and review the
+list regularly. Database backups may contain earlier encrypted key states.

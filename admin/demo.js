@@ -1,6 +1,35 @@
+let keys = {
+  available: true,
+  phase: "ready",
+  nextOp: "stage",
+  revision: 1,
+  active: "demo-current",
+  after: 0,
+};
 const registry = { managed: true, apps: [], tokens: [] };
 let prefs = { enabled: true, sites: false, editable: true };
 export function demo(path, value) {
+  if (path === "/api/keys") {
+    if (value?.op === "stage")
+      keys = {
+        ...keys,
+        phase: "staged",
+        nextOp: "activate",
+        secondary: "demo-" + keys.revision,
+      };
+    if (value?.op === "activate")
+      keys = {
+        ...keys,
+        phase: "overlap",
+        nextOp: "retire",
+        active: keys.secondary,
+        secondary: keys.active,
+      };
+    if (value?.op === "retire")
+      keys = { ...keys, phase: "ready", nextOp: "stage", secondary: null };
+    if (value) keys.revision++;
+    return { ...keys };
+  }
   if (path === "/api/apps") {
     if (!value) return { ...registry };
     const { op, id, token, ...rest } = value;
