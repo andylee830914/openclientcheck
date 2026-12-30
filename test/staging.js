@@ -45,6 +45,7 @@ test("staging plan isolates every resource from normal configurations", () => {
   assert.equal(managed.adminConfig.d1_databases[0].database_id, dbId);
   assert.notEqual(managed.adminConfig.name, managed.config.name);
   assert.ok(managed.seedSql.includes(managed.origin));
+  assert.ok(managed.seedSql.includes("edgecheck_installation"));
   for (const p of [plan, managed]) {
     assert.equal(p.config.route, undefined);
     assert.equal(p.config.routes, undefined);
@@ -97,6 +98,7 @@ async function fixture(t, mode) {
     t.after(() => db.close());
     db.exec(readFileSync("migrations/0001_apps.sql", "utf8"));
     db.exec(readFileSync("migrations/0002_policies.sql", "utf8"));
+    db.exec(readFileSync("migrations/0003_installation.sql", "utf8"));
     db.exec(p.seedSql);
     env.DB = {
       prepare(sql) {

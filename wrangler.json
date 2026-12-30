@@ -1,6 +1,6 @@
 {
   "name": "edgecheck",
-  "main": "worker.js",
+  "main": "install-worker.js",
   "compatibility_date": "2026-06-01",
   "assets": {
     "directory": "./public",
@@ -31,16 +31,35 @@
         "limit": 60,
         "period": 60
       }
+    },
+    {
+      "name": "LIMIT_INGRESS",
+      "namespace_id": "1004",
+      "simple": {
+        "limit": 600,
+        "period": 60
+      }
     }
   ],
   "observability": {
     "enabled": false
   },
   "vars": {
-    "TOKEN_TTL_SECONDS": 600,
-    "EXCHANGE_RPM": 30,
-    "CHECK_MODE": "enforce",
-    "AUTO_REFRESH": false
+    "ISSUER": "https://replace.example",
+    "APP_ID": "demo-web",
+    "ORIGINS": "https://replace.example"
   },
-  "preview_urls": false
+  "preview_urls": false,
+  "workers_dev": true,
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "edgecheck-apps",
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "triggers": {
+    "crons": ["*/10 * * * *"]
+  }
 }

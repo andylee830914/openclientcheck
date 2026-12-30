@@ -46,7 +46,9 @@ npm run staging:plan -- --account-id YOUR_ACCOUNT_ID --subdomain YOUR_WORKERS_SU
 
 For either mode, run the plan's printed commands only after checking every target
 against the newly created resources. In managed mode apply native D1 migrations
-and seed the single synthetic app from the generated SQL file. The generator
+and seed the single synthetic app from the generated SQL file. The seed now uses
+the same atomic, one-time enrollment as the Deploy to Cloudflare button. Always
+use a fresh stage database; never reuse an unrelated app registry. The generator
 does not provision or deploy anything by itself.
 
 Create a new managed Turnstile widget with the exact staging hostname and no

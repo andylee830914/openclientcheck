@@ -12,43 +12,69 @@ to the Internet. Setup creates .dev.vars once and refuses to overwrite it.
 ## Deploy to Cloudflare with the button
 
 Use the README's Deploy to Cloudflare button from the public source repository.
-This path creates a new repository and Worker in your own accounts using
-Cloudflare Workers Builds. It installs **single-app mode** (no database,
-analytics or admin Worker). Do not connect it to an existing deployment.
+Cloudflare Workers Builds creates a new repository, Worker and dedicated D1
+database in your own accounts. The default installation supports managed apps
+and limited-use token receipts. No admin Worker or analytics is enabled.
 
-1. Choose an unused Worker name and determine the HTTPS issuer URL, including
-   your existing workers.dev subdomain.
-2. Create a new managed Turnstile widget restricted to the frontend hostnames
-   (include the issuer hostname for the built-in demo). Do not enable
-   pre-clearance. Use real widget credentials.
-3. In a trusted local checkout, run `npm ci` and
-   `npm run setup -- production`. This generates a private ES256 JWK in
-   `secrets.json`. Keep that file private and back up the key. Never generate
-   a new signing key on every CI build.
-4. On the Cloudflare setup page, keep the repository root as the build directory.
-   Enter the exact issuer URL, app ID, origins, the Turnstile key pair and the
-   raw JSON value of SIGNING_KEY in the six binding prompts from
-   `.dev.vars.example`. The examples are deliberately unusable. Use the
-   defaults `npm run build` and `npm run deploy`; Workers Builds uses its
-   configured Worker secrets, not a local secrets.json file.
-5. After deployment, open the issuer URL and try the demo with and without a
-   token. Verify its JWKS and test that an unlisted origin is rejected.
-   Do not point live apps at the new issuer until these checks pass.
+1. Choose an unused Worker name and a **new** D1 database. Determine its exact
+   HTTPS issuer URL, including your existing workers.dev subdomain.
+2. Create a new managed [Turnstile widget](https://dash.cloudflare.com/?to=/:account/turnstile)
+   restricted to the frontend hostnames (include the issuer hostname for the
+   built-in demo). Do not enable pre-clearance or use test keys.
+3. Generate a private ES256 signing key once on your trusted device. Node.js
+   alone is enough; no checkout is needed. In a private directory, run:
 
-Cloudflare can provision database bindings and run custom migration commands
-through its deploy-button flow, but managed mode also needs initial app records,
-per-app Turnstile credentials and a separately protected admin Worker. Follow
-[Managed apps](#managed-apps-optional) and [Deploy privately](#deploy-privately)
-for that upgrade. The button intentionally does not create an open admin panel
-or a database for single-app installations.
+   ```sh
+   node -e 'const {generateKeyPairSync}=require("node:crypto"); const {writeFileSync}=require("node:fs"); const {privateKey}=generateKeyPairSync("ec",{namedCurve:"prime256v1"}); writeFileSync("edgecheck-signing-key.json",JSON.stringify(privateKey.export({format:"jwk"})),{mode:0o600,flag:"wx"})'
+   ```
+
+   Keep the file private and back up the key. Copy its JSON into the
+   SIGNING_KEY secret field in step 4. Do not generate a fresh key on redeploy.
+
+4. On the Cloudflare setup page keep the root build directory and the default
+   commands (`npm run build`, `npm run deploy`). Set the three ordinary
+   variables in the Wrangler configuration and the three Worker Secrets
+   listed in `.dev.vars.example`:
+
+   | Configuration    | Value                                              |
+   | ---------------- | -------------------------------------------------- |
+   | ISSUER           | Exact HTTPS workers.dev origin (no trailing slash) |
+   | APP_ID           | Initial app ID, e.g. demo-web                      |
+   | ORIGINS          | Comma-separated exact HTTPS frontend origins       |
+   | SITE_KEY         | Turnstile public site key                          |
+   | TURNSTILE_SECRET | Secret of the same widget                          |
+   | SIGNING_KEY      | Private signing JWK JSON                           |
+
+   Include ISSUER in ORIGINS to try the same-origin playground.
+
+5. Workers Builds applies native migrations to the provisioned DB binding and
+   inserts the first app atomically, before deploying the issuer. Initial
+   enrollment happens only once. Redeployments preserve existing app settings
+   and never recreate deleted or disabled apps. The installer refuses to seed
+   a nonempty database without its own installation marker.
+6. Open the issuer URL and try the playground with and without a token. Verify
+   the JWKS and rejection of unlisted origins before allowing real users.
+
+### Manage additional apps
+
+The first app uses the two Turnstile settings from the setup page. When adding
+apps, configure the complete APP_CREDENTIALS JSON map in Worker Secrets
+(including the original app); an explicit map supersedes the initial pair.
+After enrollment, the D1 registry is authoritative for app origins, enablement,
+policy and debug settings. Do not edit the initial app ID to enroll another app.
+
+The optional Kumo admin Worker uses the same D1 database but must remain
+separate and protected by Cloudflare Access. Follow [Deploy privately](#deploy-privately);
+bind the newly provisioned database as DB and leave analytics disabled unless
+you explicitly opt in. The public issuer never serves the admin UI.
 
 See [Cloudflare's deploy-button documentation](https://developers.cloudflare.com/workers/platform/deploy-buttons/).
 The private source repository cannot provide a public deploy button; use the
 [isolated staging guide](staging.md) until release review is complete.
 
-## Deploy to Cloudflare manually
+## Deploy Simple without a database
 
-1. Choose an unused Worker name in wrangler.json. Determine its exact
+1. Choose an unused Worker name in wrangler.simple.json (separate from the managed issuer). Determine its exact
    https://NAME.SUBDOMAIN.workers.dev origin or configure a custom domain.
 2. Create a dedicated [Turnstile widget](https://dash.cloudflare.com/?to=/:account/turnstile)
    for your application hostname(s). For a demo include the Worker hostname.
@@ -58,7 +84,7 @@ The private source repository cannot provide a public deploy button; use the
    ORIGINS to comma-separated exact frontend HTTPS origins without paths or trailing slashes.
    Include ISSUER in ORIGINS only if using the built-in demo. For production remove
    public/index.html and allow only your real client origins.
-4. Run `npx wrangler login`, `npm run deploy -- --dry-run`, then `npm run deploy`.
+4. Run `npx wrangler login`, `npm run deploy:simple -- --dry-run`, then `npm run deploy:simple`.
    The deploy script uploads secrets via Wrangler. Back up secrets.json securely,
    never publish it or .dev.vars. Reuse the same keys across deploys.
 5. Test both buttons with a real browser on the configured demo origin before rollout.
@@ -72,14 +98,16 @@ Copy public/sdk.js into your app. Load Turnstile before calling getToken.
 <div id="widget"></div>
 <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"></script>
 <script type="module">
-  import {createAppCheck} from './sdk.js'
+  import { createAppCheck } from "./sdk.js";
   const client = createAppCheck({
-    issuer: 'https://check.example.com', appId: 'demo-web',
-    siteKey: 'YOUR_PUBLIC_SITE_KEY', container: '#widget'
-  })
-  const response = await fetch('/api/data', {
-    headers: {'X-App-Check': await client.getToken()}
-  })
+    issuer: "https://check.example.com",
+    appId: "demo-web",
+    siteKey: "YOUR_PUBLIC_SITE_KEY",
+    container: "#widget",
+  });
+  const response = await fetch("/api/data", {
+    headers: { "X-App-Check": await client.getToken() },
+  });
 </script>
 ```
 
@@ -93,16 +121,17 @@ Use the server SDK and initialize once per process or isolate. See [SDK integrat
 Pin the issuer and app ID in trusted server configuration.
 
 ```js
-import {verifier} from '@edgecheck/server'
-const verify = verifier('https://check.example.com', 'demo-web')
+import { verifier } from "@edgecheck/server";
+const verify = verifier("https://check.example.com", "demo-web");
 export async function protectedHandler(request) {
   try {
-    const proof = await verify(request.headers.get('X-App-Check'))
-    if (proof.origin !== 'https://app.example.com') return new Response(null,{status:403})
+    const proof = await verify(request.headers.get("X-App-Check"));
+    if (proof.origin !== "https://app.example.com")
+      return new Response(null, { status: 403 });
   } catch {
-    return new Response(null,{status:401})
+    return new Response(null, { status: 401 });
   }
-  return Response.json({ok:true})
+  return Response.json({ ok: true });
 }
 ```
 
@@ -142,20 +171,22 @@ Worker's config. Use a fixed route number (1–99) per handler. Reserve 1 for
 the demo. Never derive these numbers from a URL or identity.
 
 ```js
-import {apiCheck} from '@edgecheck/server'
-import {verifier} from '@edgecheck/server'
-const verify = verifier('https://check.example.com','demo-web')
+import { apiCheck } from "@edgecheck/server";
+import { verifier } from "@edgecheck/server";
+const verify = verifier("https://check.example.com", "demo-web");
 export default {
-  async fetch(request,env) {
-    const check = apiCheck(verify,env,{
-      mode:'enforce',route:2,origins:['https://app.example.com']
-    })
-    const decision = await check(request)
-    if(!decision.allow) return new Response(null,{status:401})
+  async fetch(request, env) {
+    const check = apiCheck(verify, env, {
+      mode: "enforce",
+      route: 2,
+      origins: ["https://app.example.com"],
+    });
+    const decision = await check(request);
+    if (!decision.allow) return new Response(null, { status: 401 });
     // Run authentication and resource authorization separately.
-    return Response.json({ok:true})
-  }
-}
+    return Response.json({ ok: true });
+  },
+};
 ```
 
 Handle CORS preflights before checking. Monitor mode deliberately allows
@@ -228,7 +259,9 @@ flags to the desired values.
 
 ## Managed apps (optional)
 
-Without a DB binding the original single-app setup still works. To opt in:
+The deploy button already provisions the registry. Without a DB binding the
+original single-app setup still works. For a manual upgrade of an existing
+single-app issuer:
 
 1. Create a dedicated D1 database. Add the same top-level
    `"d1_databases":[{"binding":"DB","database_name":"edgecheck","database_id":"YOUR_ID"}]`
@@ -302,11 +335,13 @@ A browser integrates a proof callback, while the backend pins the provider:
 ```js
 // Browser
 const client = createAppCheck({
-  issuer, appId, provider: 'custom',
-  challenge: async () => obtainFreshProof()
-})
+  issuer,
+  appId,
+  provider: "custom",
+  challenge: async () => obtainFreshProof(),
+});
 // Backend
-const verify = verifier(issuer, appId, undefined, {provider:'custom'})
+const verify = verifier(issuer, appId, undefined, { provider: "custom" });
 ```
 
 The issuer sends POST /verify through the binding with exactly
@@ -385,13 +420,13 @@ caching. Protect and test recovery of the wrapping secret and database together.
 
 ## Choose a deployment mode
 
-| Feature | Single-app | Managed apps |
-| --- | --- | --- |
-| Issuer config | wrangler.json | wrangler.apps.json |
-| App configuration | Worker vars and Secrets | Kumo and D1 |
-| Regular JWT verification | Local | Local or current policy lookup |
-| Limited-use tokens, debug tokens | Unavailable | Requires DB |
-| Managed signing keys | Optional dedicated KEY_DB | Optional dedicated KEY_DB |
+| Feature                          | Single-app                | Managed apps                                          |
+| -------------------------------- | ------------------------- | ----------------------------------------------------- |
+| Issuer config                    | wrangler.simple.json      | wrangler.json (button) or wrangler.apps.json (manual) |
+| App configuration                | Worker vars and Secrets   | Kumo and D1                                           |
+| Regular JWT verification         | Local                     | Local or current policy lookup                        |
+| Limited-use tokens, debug tokens | Unavailable               | Requires DB                                           |
+| Managed signing keys             | Optional dedicated KEY_DB | Optional dedicated KEY_DB                             |
 
 **Single-app mode.** Configure TOKEN_TTL_SECONDS (120–3600, default 600),
 AUTO_REFRESH (default false), EXCHANGE_RPM (10, 30 or 60) and CHECK_MODE
@@ -429,11 +464,11 @@ Do not send a limited-use token to the normal verifier.
 
 ```js
 // Browser using the client from the integration example
-const token = await client.getLimitedUseToken("notebook.generate")
+const token = await client.getLimitedUseToken("notebook.generate");
 await fetch("/api/notebook", {
   method: "POST",
-  headers: { "X-App-Check": token }
-})
+  headers: { "X-App-Check": token },
+});
 ```
 
 Use the server SDK in the trusted API Worker. Bind the same DB to all consumers. For
@@ -442,17 +477,17 @@ the guard once for the pinned route and environment. Run it after independent
 user authorization and before the costly side effect.
 
 ```js
-import { appGuard } from "@edgecheck/server"
+import { appGuard } from "@edgecheck/server";
 
 const check = appGuard(env, {
   issuer: "https://check.example.com",
   appId: "viewer",
   provider: "turnstile",
   route: 3,
-  action: "notebook.generate"
-})
-const decision = await check(request)
-if (!decision.allow) return new Response(null, { status: 403 })
+  action: "notebook.generate",
+});
+const decision = await check(request);
+if (!decision.allow) return new Response(null, { status: 403 });
 ```
 
 Omit action for ordinary requests. The guard reads current policies from DB
