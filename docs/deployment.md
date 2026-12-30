@@ -1,0 +1,429 @@
+# Deployment and operations
+
+## Local development
+
+Use Node.js 24. Run `npm ci`, `npm run setup`, `npm test`, then `npm run dev`.
+Open http://localhost:8787 exactly. Choose **Call without token** (401), then
+**Verify & call API** (200). The demo uses Cloudflare's always-pass test keys
+and still needs network access. Test mode relaxes action and hostname checks
+only on the exact localhost issuer with the dummy secret. Never expose dev
+to the Internet. Setup creates .dev.vars once and refuses to overwrite it.
+
+## Deploy to Cloudflare
+
+1. Choose an unused Worker name in wrangler.json. Determine its exact
+   https://NAME.SUBDOMAIN.workers.dev origin or configure a custom domain.
+2. Create a dedicated [Turnstile widget](https://dash.cloudflare.com/?to=/:account/turnstile)
+   for your application hostname(s). For a demo include the Worker hostname.
+3. Run `npm run setup -- production` once. Edit secrets.json locally.
+   Keep SIGNING_KEY unchanged. Set SITE_KEY and TURNSTILE_SECRET to the real pair,
+   ISSUER to the Worker HTTPS origin without trailing slash, APP_ID to your app ID,
+   ORIGINS to comma-separated exact frontend HTTPS origins without paths or trailing slashes.
+   Include ISSUER in ORIGINS only if using the built-in demo. For production remove
+   public/index.html and allow only your real client origins.
+4. Run `npx wrangler login`, `npm run deploy -- --dry-run`, then `npm run deploy`.
+   The deploy script uploads secrets via Wrangler. Back up secrets.json securely,
+   never publish it or .dev.vars. Reuse the same keys across deploys.
+5. Test both buttons with a real browser on the configured demo origin before rollout.
+   Check that a disallowed origin cannot exchange a challenge.
+
+## Integrate a web app
+
+Copy public/sdk.js into your app. Load Turnstile before calling getToken.
+
+```html
+<div id="widget"></div>
+<script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"></script>
+<script type="module">
+  import {createAppCheck} from './sdk.js'
+  const client = createAppCheck({
+    issuer: 'https://check.example.com', appId: 'demo-web',
+    siteKey: 'YOUR_PUBLIC_SITE_KEY', container: '#widget'
+  })
+  const response = await fetch('/api/data', {
+    headers: {'X-App-Check': await client.getToken()}
+  })
+</script>
+```
+
+One client per page. Concurrent calls share a promise. Tokens stay in memory
+for nine minutes by default, then refresh on demand. getToken(true) forces a new check.
+For cross-origin APIs allow X-App-Check in the API's CORS policy.
+
+## Verify in Node.js or another Worker
+
+Use the server SDK and initialize once per process or isolate. See [SDK integration](sdk.md). Existing source imports require the package source alongside their compatibility modules.
+Pin the issuer and app ID in trusted server configuration.
+
+```js
+import {verifier} from '@edgecheck/server'
+const verify = verifier('https://check.example.com', 'demo-web')
+export async function protectedHandler(request) {
+  try {
+    const proof = await verify(request.headers.get('X-App-Check'))
+    if (proof.origin !== 'https://app.example.com') return new Response(null,{status:403})
+  } catch {
+    return new Response(null,{status:401})
+  }
+  return Response.json({ok:true})
+}
+```
+
+The verifier fetches /.well-known/jwks.json on first use and caches the keys.
+POST /exchange validates the Turnstile response via Siteverify, hostname and
+action=edgecheck. The Worker signs an ES256 JWT with a default 600-second lifetime.
+GET /config exposes only the public site key and app ID.
+
+## Security boundaries
+
+- One active signing key per issuer. Skipping the rotation overlap can invalidate tokens
+  and cause temporary failures while verifiers cache old keys.
+- A successful challenge does not prove code integrity or identity. Origin is
+  a browser control, not a credential. A copied bearer token can be replayed
+  until expiry. Never log it. Use separate authentication and authorization.
+- The exchange limiter defaults to 30 requests per IP per app per minute per Cloudflare location.
+  Tune it before events with shared Wi-Fi. Apply independent API rate limits.
+- No native attestation, persistent sessions, cross-tab coordination or native SDKs.
+  EdgeCheck JWTs are not Firebase-issued tokens. Turnstile remains a hosted dependency.
+- Tests mock Siteverify. Review and load-test before production use.
+
+[Turnstile validation](https://developers.cloudflare.com/turnstile/get-started/server-side-validation/) ·
+[Testing](https://developers.cloudflare.com/turnstile/troubleshooting/testing/) ·
+[Workers rate limits](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/)
+
+## Optional security metrics
+
+Read [PRIVACY.md](../PRIVACY.md) first. The default wrangler.json has no dataset.
+To opt in, align the Worker name and other settings in wrangler.metrics.json
+with your deployment. Run `npm run deploy -- --dry-run -c wrangler.metrics.json`
+and then `npm run deploy -- -c wrangler.metrics.json`. Use one dedicated dataset
+per app/environment. Adjust the table name in report.js if you rename the dataset.
+
+For an API in a separate Worker in the same account use the server SDK.
+Add the same analytics_engine_datasets and METRICS_ENABLED settings to that
+Worker's config. Use a fixed route number (1–99) per handler. Reserve 1 for
+the demo. Never derive these numbers from a URL or identity.
+
+```js
+import {apiCheck} from '@edgecheck/server'
+import {verifier} from '@edgecheck/server'
+const verify = verifier('https://check.example.com','demo-web')
+export default {
+  async fetch(request,env) {
+    const check = apiCheck(verify,env,{
+      mode:'enforce',route:2,origins:['https://app.example.com']
+    })
+    const decision = await check(request)
+    if(!decision.allow) return new Response(null,{status:401})
+    // Run authentication and resource authorization separately.
+    return Response.json({ok:true})
+  }
+}
+```
+
+Handle CORS preflights before checking. Monitor mode deliberately allows
+unverified requests and returns null claims on failure. Use it only where
+existing protection remains in place. The demo follows its configured regular verification mode.
+Off Cloudflare, use the verifier independently or implement a synchronous
+METRICS.writeDataPoint adapter for a trusted server-side collector.
+No public collector or automatic remote upload is included.
+
+Run `npm run report` on a trusted admin machine with CF_ACCOUNT_ID and
+CF_ANALYTICS_TOKEN (Account Analytics Read, restricted to this account)
+in the environment. Do not ship these credentials to the browser or Workers.
+The SQL report estimates the last 24 hours with SUM(_sample_interval).
+Issuer success counts issued tokens over exchange attempts, including
+malformed and rate-limited requests. API success counts verified proofs over
+checks, even in monitor mode. Neither measures unique people. Writes are
+best effort. A missing dataset before the first write can cause query errors.
+
+## Kumo admin console
+
+Use Node 24 and run `npm ci`, then `npm run admin:demo`. The Vite development
+server uses synthetic data and in-memory preferences. Keep it on localhost.
+Use `npm run admin:build` to compile the production UI. The admin Worker
+is independent from the public issuer and the CLI report still works.
+
+### Deploy privately
+
+1. Create a Cloudflare Access self-hosted application covering the entire admin
+   hostname, with an allow policy limited to administrators. Configure an
+   admin-only custom domain in wrangler.admin.json, for example
+   `"routes":[{"pattern":"admin.example.com","custom_domain":true}]`.
+   Keep workers.dev and preview URLs disabled. Use a separate hostname from
+   the public issuer and exclude this admin domain from the issuer allowlist.
+2. Fill in ACCESS_ISSUER (https://TEAM.cloudflareaccess.com without trailing slash),
+   ACCESS_AUD (the Access application's audience tag) and CF_ACCOUNT_ID.
+   The Worker verifies Access JWTs before serving assets or APIs. Every admitted
+   user can change preferences when the optional KV binding is present.
+3. Run `npm run admin:deploy` and set the dedicated account-scoped Analytics
+   Read secret via `npx wrangler secret put CF_ANALYTICS_TOKEN -c wrangler.admin.json`.
+   Never add this credential to Vite, the issuer or a tracked config.
+   Use one edgecheck_events dataset per installation. If renamed, change
+   the static dataset in admin-worker.js and report.js together.
+4. Confirm anonymous access is denied and the permitted admin sees real data.
+   The dashboard groups sampled results over 1 hour, 24 hours or 7 days.
+   No demo fallback appears in production. Empty data may mean no events.
+   Only the optional D1 registry controls app enrollment. Signing keys are offline-managed by default.
+
+### Optional shared controls
+
+No KV is required to view statistics. To enable editing, provision a dedicated
+KV namespace and add the same top-level entry to wrangler.admin.json and
+wrangler.metrics.json, replacing the ID.
+
+```json
+"kv_namespaces": [{"binding":"SETTINGS","id":"YOUR_NAMESPACE_ID"}]
+```
+
+Deploy the issuer with the metrics config and the admin separately. With
+SETTINGS bound, an absent preference or read error disables collection.
+An explicit save overrides static metrics flags. Workers KV is eventually
+consistent. Allow time for changes to propagate. Reads add cost and latency
+to the issuer's exchange, config and protected endpoints. For external
+API Workers import withSettings from metrics.js and pass
+`await withSettings(env)` instead of env into apiCheck on each request.
+A METRICS binding is still needed to write. Switching off collection does
+not delete existing events. Remove SETTINGS only after setting the static
+flags to the desired values.
+
+[Agent access proposal](agent-access.md) — design only, not part of the released API.
+
+## Managed apps (optional)
+
+Without a DB binding the original single-app setup still works. To opt in:
+
+1. Create a dedicated D1 database. Add the same top-level
+   `"d1_databases":[{"binding":"DB","database_name":"edgecheck","database_id":"YOUR_ID"}]`
+   to the issuer config you use and wrangler.admin.json.
+   Run `npx wrangler d1 migrations apply DB --remote -c wrangler.admin.json`.
+2. Deploy the Access-protected admin first. Only grant access to trusted
+   operators. Register the existing APP_ID and origins before switching
+   the issuer. Store a JSON string in the issuer's APP_CREDENTIALS secret,
+   keyed by App ID, for example
+   `{"viewer":{"siteKey":"PUBLIC","secret":"PRIVATE"}}`.
+   Use a dedicated Turnstile widget per app. No provider secret goes to D1.
+3. Deploy the issuer. DB becomes authoritative with no fallback to an
+   unregistered app. APP_ID selects the default for older clients.
+   Use /?appId=viewer for the demo or /config?appId=viewer and
+   /protected?appId=viewer. The SDK adds appId to /exchange.
+   API backends must pin the intended audience independently of client input.
+   The dashboard can filter newly recorded events by app. Disabling an app stops new issuance,
+   not offline verification of already issued tokens.
+4. Optionally set isTokenAutoRefreshEnabled to true on createAppCheck.
+   After the first getToken the SDK refreshes halfway through the lifetime.
+   Call stop() on teardown. A failed background attempt retries on demand.
+
+### Debug builds only
+
+Enable debug on a development app and issue a one-hour secret in the console.
+Pass debugToken to createAppCheck from a secure test harness. Never commit it,
+log it or ship it in public builds. Only the digest is stored. Use
+`verifier(issuer,appId,undefined,{debugOnly:true})` in a dedicated test
+backend. Normal verifiers reject debug JWTs and vice versa.
+Revocation or any app edit blocks new exchanges. Issued debug JWTs live
+for at most two minutes. Remove expired rows periodically with
+`DELETE FROM debug_tokens WHERE expires <= unixepoch()*1000`.
+
+### Manual signing key rotation
+
+One signing ring per issuer, shared across apps. Use the current private
+secrets.json on a trusted machine and keep a secure backup. Do not edit keys
+concurrently. Each command changes local files only. Deploy with the same
+secrets file and config after EACH step. Verify the live JWKS each time.
+
+1. `npm run keys -- stage` publishes a second public key on deploy.
+   Keep .next-key private. Wait for deployment and verifier caches to refresh
+   (at least the longest JWKS cache lifetime, including intermediaries).
+2. `npm run keys -- activate` signs with the new key on deploy. The previous
+   public key remains valid. Wait until all old tokens have expired, including
+   clock skew and deployment overlap.
+3. `npm run keys -- retire` clears EXTRA_PUBLIC_KEY and removes .next-key.
+   Deploy and check that only the active key remains. Verify that any stale
+   EXTRA_PUBLIC_KEY binding is removed if your deployment skips empty secrets.
+
+## Attestation providers
+
+The issuer selects the provider. Production defaults to Turnstile. Managed
+apps select it per app in the console. In single-app mode use PROVIDER in
+the issuer config. Debug is a separate development-only credential path.
+The backend checks signed token type and provider. The pre-v0.4 type with
+no provider claim is accepted only by the Turnstile verifier.
+
+### Bring your own verification service
+
+Deploy your own trusted Worker and bind it privately on the issuer:
+
+```json
+"services": [{"binding":"CUSTOM_PROVIDER","service":"my-attestation-service"}]
+```
+
+In single-app mode set PROVIDER to custom. In managed mode choose Custom
+in the admin console. No Turnstile key pair is needed for this app.
+A browser integrates a proof callback, while the backend pins the provider:
+
+```js
+// Browser
+const client = createAppCheck({
+  issuer, appId, provider: 'custom',
+  challenge: async () => obtainFreshProof()
+})
+// Backend
+const verify = verifier(issuer, appId, undefined, {provider:'custom'})
+```
+
+The issuer sends POST /verify through the binding with exactly
+`{appId, origin, proof}`. The proof must be a nonempty string up to 2048
+characters within the 4096-byte exchange request. The service must
+independently authenticate the proof, enforce expiry and replay protections,
+and validate its binding to the requested app and origin. Return HTTP 200
+with `{success:true,appId,origin}` only after verification. Return HTTP 200
+with `{success:false}` on invalid evidence. Service failures return a 503
+to the client. Never trust a client-supplied success flag. There is no
+fallback to another production provider.
+
+The browser demo covers Turnstile only. Custom deployments must supply their
+own proof service and browser adapter. The service receives no cookies or
+debug secrets from EdgeCheck. Review its data handling separately. Use a
+new app ID for a migration that requires simultaneous support for different
+proof types. The built-in /protected endpoint is a demonstration, not a
+replacement for pinning your own backend's issuer, app ID and provider.
+
+## Rotate signing keys from Kumo
+
+Use **one** rotation method. Finish any CLI rotation and clear EXTRA_PUBLIC_KEY
+before adopting managed mode. Never roll a live managed issuer back to a
+static config. The UI sends an operation name and the last observed revision.
+The signing Worker generates and encrypts keys and serves public JWKS.
+The console sees public key IDs, phase and earliest next-action time.
+
+### One-time setup
+
+1. Start with wrangler.managed.json and wrangler.admin-managed.json.
+   Carry over all existing names, custom domains, Access settings and optional
+   DB, SETTINGS, METRICS and custom provider bindings. Match the KEY_ADMIN
+   service name to the issuer Worker. Set KEY_OPERATORS to a comma-separated
+   list of trusted email addresses verified by the Access identity provider.
+   Maintain a restrictive Access policy. The signed Access email and this list
+   are both required. Only trusted infrastructure operators may bind KeyAdmin.
+2. Create a **separate** D1 database and set its UUID in KEY_DB on the
+   issuer only. Do not bind it to the admin Worker. Apply the separate schema
+   with `npx wrangler d1 migrations apply KEY_DB --remote -c wrangler.managed.json`.
+   No app registry DB is required for key management.
+3. Generate a unique wrapping secret (32 cryptographically random bytes as 64
+   hex characters) in a trusted secret manager. Back it up separately and set
+   KEY_WRAP_SECRET only on the issuer using Workers Secrets. Never put it in
+   the repository, Vite, frontend, admin Worker or D1. Losing or replacing
+   this secret makes the stored ring unreadable. Protect D1 backups as well.
+4. Deploy managed.js in prepare mode with the original ISSUER and current
+   secrets. For a fresh installation omit SIGNING_KEY so the issuer creates
+   the first key itself. Fresh installations cannot sign until step 6.
+   For an existing issuer the original static key stays active during prepare.
+5. Build the admin with `npm run admin:build`, deploy using
+   `npx wrangler deploy -c wrangler.admin-managed.json`. Under **Keys**, choose **Initialize keys** once. Verify that the displayed kid matches the current JWKS
+   when migrating. Stop on mismatch. Do not change the issuer URL.
+6. Set KEY_MODE to managed in wrangler.managed.json and deploy the issuer
+   with `npx wrangler deploy -c wrangler.managed.json`. Verify service health,
+   public JWKS and a token exchange. Remove the legacy SIGNING_KEY secret and
+   stop re-uploading secrets.json. Keep using these managed configs for future
+   deploys. Managed mode never falls back to a local signing key on read errors.
+
+### Subsequent rotations
+
+- **Stage new key** generates a new private key inside the issuer and publishes both
+  public keys. Wait **at least 15 minutes** and longer if any verifier or
+  intermediary caches keys longer. Check JWKS propagation.
+- **Activate new key** switches signing and retains only the old public key in the current
+  ring. Wait **at least 65 minutes** before removing it. This covers the
+  maximum one-hour JWT lifetime plus five minutes of margin.
+- **Retire old public key** removes the retired key from the live JWKS. Previously cached
+  copies can remain until refreshed. These are operator-confirmed steps,
+  not automatic scheduling or emergency revocation.
+
+Each write compares the prior revision. The server enforces both waits.
+The local demo uses fake key IDs and skips the timers. The live issuer
+reads the ring from D1 on signing, protected demo and JWKS requests.
+Plan for D1 availability and cost. External API verifiers retain local JWKS
+caching. Protect and test recovery of the wrapping secret and database together.
+
+## Choose a deployment mode
+
+| Feature | Single-app | Managed apps |
+| --- | --- | --- |
+| Issuer config | wrangler.json | wrangler.apps.json |
+| App configuration | Worker vars and Secrets | Kumo and D1 |
+| Regular JWT verification | Local | Local or current policy lookup |
+| Limited-use tokens, debug tokens | Unavailable | Requires DB |
+| Managed signing keys | Optional dedicated KEY_DB | Optional dedicated KEY_DB |
+
+**Single-app mode.** Configure TOKEN_TTL_SECONDS (120–3600, default 600),
+AUTO_REFRESH (default false), EXCHANGE_RPM (10, 30 or 60) and CHECK_MODE
+(enforce by default, or monitor). Exchange limits apply per app and IP at
+each Cloudflare location, not as a precise global quota. Use unique
+LIMIT_LOW and LIMIT_HIGH namespace IDs.
+
+**Managed apps and upgrades.** Bind the same DB in the issuer and admin
+configs, replace example UUIDs, back up the database, and run:
+
+```sh
+npx wrangler d1 migrations apply DB --remote -c wrangler.apps.json
+```
+
+Only pending migrations are applied. Existing apps keep the default
+600-second TTL, 30 exchanges per minute and enforce mode. Register apps
+and configure APP_CREDENTIALS before deploying with
+`npm run deploy -- -c wrangler.apps.json`. Retain the ten-minute cleanup
+schedule. If managed signing is already enabled, merge DB, rate limits
+and triggers into the existing managed configuration and preserve KEY_DB,
+KEY_MODE, service bindings and secrets. Never switch back to static keys.
+Analytics Engine is disabled by default; the SETTINGS KV flag takes
+precedence when bound.
+
+Update all verifiers and rotation services before allowing TTL above
+600 seconds. Finish any in-progress key rotation first. TTL and refresh
+changes take effect at the next issuance. A client refresh option
+overrides the issuer policy. Older metrics without an app label appear
+only in the unfiltered view.
+
+### Protect a high-cost operation
+
+Use the new SDK and a fixed purpose. Each invocation asks for a fresh proof.
+Do not send a limited-use token to the normal verifier.
+
+```js
+// Browser using the client from the integration example
+const token = await client.getLimitedUseToken("notebook.generate")
+await fetch("/api/notebook", {
+  method: "POST",
+  headers: { "X-App-Check": token }
+})
+```
+
+Use the server SDK in the trusted API Worker. Bind the same DB to all consumers. For
+analytics, also configure matching METRICS and settings bindings. Construct
+the guard once for the pinned route and environment. Run it after independent
+user authorization and before the costly side effect.
+
+```js
+import { appGuard } from "@edgecheck/server"
+
+const check = appGuard(env, {
+  issuer: "https://check.example.com",
+  appId: "viewer",
+  provider: "turnstile",
+  route: 3,
+  action: "notebook.generate"
+})
+const decision = await check(request)
+if (!decision.allow) return new Response(null, { status: 403 })
+```
+
+Omit action for ordinary requests. The guard reads current policies from DB
+or local Worker vars. Plain verifier() checks signatures and signed claims
+offline and cannot observe mode or immediate disablement. Never choose the
+expected app, provider or action from request input. Monitor mode permits
+failed regular checks without claims. Limited-use checks in appGuard always
+enforce validation and atomic consumption. Missing storage fails closed.
+The issuer cannot authorize a user to perform an action. Enforce permissions
+and application idempotency separately. A consumed token cannot be retried,
+even if a later operation fails. Reacquire one for an authorized retry.

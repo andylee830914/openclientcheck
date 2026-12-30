@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+  <body>
+    <div id="widget"></div>
+    <script type="module">
+      import { initializeApp } from "firebase/app";
+      import {
+        initializeAppCheck,
+        getToken,
+        onTokenChanged,
+      } from "firebase/app-check";
+      import {
+        EdgeCheckProvider,
+        getEdgeCheckLimitedUseToken,
+      } from "@edgecheck/firebase";
+      window.turnstile = {
+        render(_target, opts) {
+          queueMicrotask(() => opts.callback("fixture-proof"));
+          return 1;
+        },
+        remove() {},
+      };
+      const app = initializeApp(
+        { appId: "1:123:web:edgecheck", apiKey: "fixture-key" },
+        "edgecheck-browser-test",
+      );
+      const provider = new EdgeCheckProvider({
+        issuer: "https://check.example",
+        appId: "viewer",
+        container: "#widget",
+      });
+      const appCheck = initializeAppCheck(app, {
+        provider,
+        isTokenAutoRefreshEnabled: false,
+      });
+      const seen = [];
+      onTokenChanged(appCheck, (r) => seen.push(r.token));
+      window.sdk = {
+        get: (force) => getToken(appCheck, force),
+        limited: (action) => getEdgeCheckLimitedUseToken(provider, action),
+        seen,
+      };
+    </script>
+  </body>
+</html>
