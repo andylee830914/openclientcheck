@@ -30,6 +30,7 @@ export async function appFor(e, id) {
   return {
     ...e,
     APP_ID: id,
+    PROVIDER: app.provider,
     ORIGINS: app.origins,
     SITE_KEY: pair.siteKey,
     TURNSTILE_SECRET: pair.secret,
@@ -75,6 +76,8 @@ export async function manage(req, e, reply) {
   if (!validId(body?.id)) return reply({}, 400);
   const { id, op, revision, enabled, debug, origins } = body;
   if (op === "save") {
+    const provider = body.provider ?? "turnstile";
+    if (!["custom", "turnstile"].includes(provider)) return reply({}, 400);
     if (
       typeof enabled !== "boolean" ||
       typeof debug !== "boolean" ||
@@ -89,15 +92,15 @@ export async function manage(req, e, reply) {
       revision === 0
         ? await db
             .prepare(
-              "INSERT OR IGNORE INTO apps(id,origins,enabled,debug) VALUES(?,?,?,?)",
+              "INSERT OR IGNORE INTO apps(id,origins,enabled,debug,provider) VALUES(?,?,?,?,?)",
             )
-            .bind(id, list.join(","), +enabled, +debug)
+            .bind(id, list.join(","), +enabled, +debug, provider)
             .run()
         : await db
             .prepare(
-              "UPDATE apps SET origins=?,enabled=?,debug=?,revision=revision+1 WHERE id=? AND revision=?",
+              "UPDATE apps SET origins=?,enabled=?,debug=?,provider=?,revision=revision+1 WHERE id=? AND revision=?",
             )
-            .bind(list.join(","), +enabled, +debug, id, revision)
+            .bind(list.join(","), +enabled, +debug, provider, id, revision)
             .run();
     return reply({}, result.meta.changes ? 200 : 409);
   }

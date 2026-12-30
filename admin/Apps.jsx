@@ -1,6 +1,20 @@
 import React, { useState } from "react";
-import { Input, LayerCard, Switch, Button, Badge } from "@cloudflare/kumo";
-const blank = { id: "", origins: "", enabled: true, debug: false, revision: 0 };
+import {
+  Tabs,
+  Input,
+  LayerCard,
+  Switch,
+  Button,
+  Badge,
+} from "@cloudflare/kumo";
+const blank = {
+  provider: "turnstile",
+  id: "",
+  origins: "",
+  enabled: true,
+  debug: false,
+  revision: 0,
+};
 export function Apps({ initial, api }) {
   const [data, set] = useState(initial),
     [draft, edit] = useState(blank),
@@ -60,6 +74,20 @@ export function Apps({ initial, api }) {
             value={draft.origins}
             onChange={(e) => edit({ ...draft, origins: e.target.value })}
           />
+          <div>驗證服務</div>
+          <Tabs
+            value={draft.provider}
+            onValueChange={(provider) => edit({ ...draft, provider })}
+            tabs={[
+              { value: "turnstile", label: "Turnstile" },
+              { value: "custom", label: "自訂 Provider" },
+            ]}
+          />
+          {draft.provider === "custom" && (
+            <small>
+              需先設定 CUSTOM_PROVIDER 服務綁定，並讓後端指定 custom 驗票。
+            </small>
+          )}
           <Switch
             label="啟用 App"
             checked={draft.enabled}
@@ -103,7 +131,7 @@ export function Apps({ initial, api }) {
         <LayerCard className="box" key={d.id}>
           <div className="line">
             <b>
-              {d.id}{" "}
+              {d.id} · {d.provider}{" "}
               <Badge variant={d.enabled ? "success" : "neutral"}>
                 {d.enabled ? "已啟用" : "停用"}
               </Badge>

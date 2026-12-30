@@ -4,9 +4,15 @@ export function createAppCheck({
   siteKey,
   container,
   challenge,
+  provider = "turnstile",
   debugToken,
   isTokenAutoRefreshEnabled = false,
 }) {
+  if (
+    !["turnstile", "custom"].includes(provider) ||
+    (!debugToken && provider === "custom" && typeof challenge !== "function")
+  )
+    throw Error("Configure the app provider and challenge");
   let refresh,
     stopped = false;
   let cached,
@@ -38,8 +44,9 @@ export function createAppCheck({
       issuer + "/exchange?appId=" + encodeURIComponent(appId),
       {
         method: "POST",
+        redirect: "error",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ appId, response, debugToken }),
+        body: JSON.stringify({ appId, response, debugToken, provider }),
         signal: AbortSignal.timeout(12000),
       },
     );
