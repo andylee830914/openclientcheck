@@ -6,7 +6,7 @@
   "license": "Apache-2.0",
   "scripts": {
     "test": "npm run sdk:check && node --test test/*.js",
-    "dev": "wrangler dev",
+    "dev": "wrangler dev -c wrangler.simple.json",
     "deploy": "node scripts/deploy.js",
     "setup": "node setup.js",
     "report": "node report.js",
@@ -24,7 +24,8 @@
     "staging:build": "vite build --config staging/vite.config.js",
     "staging:smoke": "node scripts/staging-smoke.js",
     "staging:test:browser": "node test/browser/staging.mjs",
-    "build": "npm run sdk:check"
+    "build": "npm run sdk:check",
+    "deploy:simple": "node scripts/deploy.js -c wrangler.simple.json"
   },
   "dependencies": {
     "@cloudflare/kumo": "^2.22.0",
@@ -68,7 +69,10 @@
         "description": "Private secret of the same Turnstile widget. Never use a test key on a public Worker."
       },
       "SIGNING_KEY": {
-        "description": "Private P-256 JWK (JSON object). Generate it once with npm ci and npm run setup -- production in a trusted local checkout; copy the SIGNING_KEY value from secrets.json. Store a secure backup."
+        "description": "Private P-256 JWK (JSON object). Generate it once locally as described in the deployment guide and store a secure backup. Never commit the private key."
+      },
+      "DB": {
+        "description": "Create a new dedicated D1 database for the application registry and limited-use token receipts. Do not select an existing production database."
       }
     }
   }

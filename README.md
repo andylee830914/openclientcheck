@@ -28,21 +28,21 @@ Open **http://localhost:8787**. Try the API with and without a token. Local deve
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https%3A%2F%2Fgithub.com%2Fandylee830914%2Fedgecheck)
 
-The button installs the database-free single-app issuer in your own account.
-Prepare a Turnstile widget and a signing key first. The button becomes usable
-when the source repository is public. See [Deployment and operations](docs/deployment.md#deploy-to-cloudflare-with-the-button)
-for setup, managed mode, and the private admin console.
+The button installs the managed issuer, provisions D1, applies migrations, and
+enrolls the first app. Prepare a Turnstile widget and a signing key first.
+For a database-free installation or the optional private admin console, see
+[Deployment and operations](docs/deployment.md#deploy-to-cloudflare-with-the-button).
 
 ## Integrate
 
 These packages are local npm workspaces; they are **not yet published to npm**. Build local tarballs with `npm pack --workspaces` to try them in another project.
 
-| Package | Purpose |
-| --- | --- |
-| `@edgecheck/web` | Standalone browser SDK |
+| Package               | Purpose                    |
+| --------------------- | -------------------------- |
+| `@edgecheck/web`      | Standalone browser SDK     |
 | `@edgecheck/firebase` | Firebase App Check adapter |
-| `@edgecheck/server` | Backend verification |
-| `@edgecheck/hono` | Hono middleware |
+| `@edgecheck/server`   | Backend verification       |
+| `@edgecheck/hono`     | Hono middleware            |
 
 ### Firebase App Check
 

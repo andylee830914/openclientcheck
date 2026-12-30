@@ -12,3 +12,5 @@ admin/dist/
 *.tgz
 .edgecheck-staging/
 staging/dist/
+
+edgecheck-signing-key.json
