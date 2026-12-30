@@ -2,6 +2,7 @@ export { verifier } from "./verify.js";
 export { appGuard } from "./guard.js";
 export { apiCheck, record, withSettings } from "./metrics.js";
 import { verifier } from "./verify.js";
+import { appCheckHeader } from "./header.js";
 
 /** Verify a Request against a server-pinned app and nonempty exact origin allowlist. */
 export function createRequestVerifier({
@@ -12,6 +13,7 @@ export function createRequestVerifier({
   provider = "turnstile",
   debugOnly = false,
   limited,
+  headerName,
 }) {
   if (!issuer || !appId || !Array.isArray(origins) || !origins.length)
     throw Error("Pin issuer, app ID and allowed origins");
@@ -36,13 +38,14 @@ export function createRequestVerifier({
   )
     throw Error("Use exact trusted origins");
   const allowed = [...origins];
+  const credentialHeader = appCheckHeader(headerName);
   const verify = verifier(issuer, appId, keys, {
     provider,
     debugOnly,
     limited,
   });
   return async (request) => {
-    const token = request.headers.get("X-App-Check");
+    const token = request.headers.get(credentialHeader);
     const origin = request.headers.get("Origin");
     if (!token) throw Error("Missing token");
     if (origin && !allowed.includes(origin)) throw Error("Origin mismatch");

@@ -1,3 +1,5 @@
+import { appCheckHeader } from "./header.js";
+
 // Only static deployment labels. Never pass request-derived values as labels.
 const outcomes = new Set([
   "issued",
@@ -55,11 +57,12 @@ export function record(
 export function apiCheck(
   verify,
   env,
-  { mode = "enforce", route = 0, origins = [] } = {},
+  { mode = "enforce", route = 0, origins = [], headerName } = {},
 ) {
   if (!["enforce", "monitor"].includes(mode)) throw Error("Invalid mode");
+  const credentialHeader = appCheckHeader(headerName);
   return async (req) => {
-    const token = req.headers.get("X-App-Check");
+    const token = req.headers.get(credentialHeader);
     const origin = req.headers.get("Origin");
     let result = "missing",
       claims = null,
