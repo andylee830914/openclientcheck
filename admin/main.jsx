@@ -1,3 +1,4 @@
+import { Keys } from "./Keys.jsx";
 import { Apps } from "./Apps.jsx";
 import React, { useState, useEffect } from "react";
 import { createRoot } from "react-dom/client";
@@ -27,6 +28,8 @@ async function api(path, value) {
         }
       : { cache: "no-store" },
   );
+  if (path === "/api/keys" && r.status === 403 && !value)
+    return { denied: true };
   if (!r.ok) throw Error();
   return r.json();
 }
@@ -282,7 +285,9 @@ function App() {
         ? "/api/stats?range=" + range
         : page === "apps"
           ? "/api/apps"
-          : "/api/settings",
+          : page === "keys"
+            ? "/api/keys"
+            : "/api/settings",
     )
       .then((data) => live && update({ data, page }))
       .catch(() => live && update({ error: true }));
@@ -307,6 +312,7 @@ function App() {
           tabs={tabs({
             stats: "驗證統計",
             apps: "應用程式",
+            keys: "金鑰",
             settings: "管理設定",
           })}
           value={page}
@@ -318,7 +324,9 @@ function App() {
               ? "驗證統計"
               : page === "apps"
                 ? "應用程式"
-                : "管理設定"}
+                : page === "keys"
+                  ? "簽章金鑰"
+                  : "管理設定"}
           </h1>
           <div className="tools">
             {page === "stats" && (
@@ -341,6 +349,8 @@ function App() {
           <Stats report={state.data} />
         ) : page === "apps" ? (
           <Apps key={tick} initial={state.data} api={api} />
+        ) : page === "keys" ? (
+          <Keys key={tick} initial={state.data} api={api} />
         ) : (
           <Settings key={tick} initial={state.data} />
         )}

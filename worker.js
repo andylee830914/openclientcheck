@@ -1,3 +1,4 @@
+import { signingKeys } from "./ring.js";
 import { providers } from "./providers.js";
 import { appFor } from "./registry.js";
 import { publicKey } from "./keys.js";
@@ -29,22 +30,25 @@ async function route(req, e) {
   const origin = req.headers.get("Origin");
   if (
     url.origin !== e.ISSUER ||
-    !e.SIGNING_KEY ||
+    (!e.SIGNING_KEY && e.KEY_MODE !== "managed") ||
     (url.origin !== local && url.protocol !== "https:")
   )
     return Response.json({ error: "configuration" }, { status: 503 });
-  const key = JSON.parse(e.SIGNING_KEY);
+  if (
+    !["/exchange", "/protected", "/config", "/.well-known/jwks.json"].includes(
+      path,
+    )
+  )
+    return e.ASSETS.fetch(req);
+  const { key, extra } = await signingKeys(e);
   const primary = await publicKey(key),
     kid = primary.kid;
   const jwks = { keys: [primary] };
-  if (e.EXTRA_PUBLIC_KEY)
-    jwks.keys.push(await publicKey(JSON.parse(e.EXTRA_PUBLIC_KEY)));
+  if (extra) jwks.keys.push(await publicKey(extra));
   if (path === "/.well-known/jwks.json")
     return Response.json(jwks, {
       headers: { "Cache-Control": "public, max-age=300" },
     });
-  if (!["/exchange", "/protected", "/config"].includes(path))
-    return e.ASSETS.fetch(req);
 
   e = await appFor(e, url.searchParams.get("appId") ?? e.APP_ID);
   if (!e) return Response.json({ error: "app" }, { status: 403 });

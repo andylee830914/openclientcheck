@@ -13,12 +13,17 @@ export async function authenticate(req, e, keys) {
     jwks = createRemoteJWKSet(new URL("/cdn-cgi/access/certs", issuer));
     previous = issuer;
   }
-  await jwtVerify(req.headers.get("Cf-Access-Jwt-Assertion"), keys || jwks, {
-    issuer,
-    audience: e.ACCESS_AUD,
-    algorithms: ["RS256"],
-    requiredClaims: ["exp", "sub", "email"],
-  });
+  const { payload } = await jwtVerify(
+    req.headers.get("Cf-Access-Jwt-Assertion"),
+    keys || jwks,
+    {
+      issuer,
+      audience: e.ACCESS_AUD,
+      algorithms: ["RS256"],
+      requiredClaims: ["exp", "sub", "email"],
+    },
+  );
+  return payload;
 }
 export async function handle(req, e, auth = authenticate) {
   const reply = (obj, status = 200) =>
@@ -26,13 +31,47 @@ export async function handle(req, e, auth = authenticate) {
       status,
       headers: { "Cache-Control": "private, no-store" },
     });
+  let identity;
   try {
-    await auth(req, e);
+    identity = await auth(req, e);
   } catch {
     return reply({ error: "access" }, 403);
   }
   const url = new URL(req.url);
   try {
+    if (url.pathname === "/api/keys") {
+      if (!e.KEY_ADMIN) return reply({ available: false });
+      if (
+        !identity?.email ||
+        !(e.KEY_OPERATORS || "")
+          .split(",")
+          .map((s) => s.trim().toLowerCase())
+          .includes(identity.email.toLowerCase())
+      )
+        return reply({ denied: true }, 403);
+      let op = "status",
+        revision = 0;
+      if (req.method !== "GET") {
+        if (
+          req.method !== "PUT" ||
+          req.headers.get("Origin") !== url.origin ||
+          req.headers.get("Content-Type") !== "application/json"
+        )
+          return reply({}, 403);
+        const v = await req.json().catch(() => null);
+        if (
+          !["initialize", "stage", "activate", "retire"].includes(v?.op) ||
+          !Number.isSafeInteger(v?.revision)
+        )
+          return reply({}, 400);
+        op = v.op;
+        revision = v.revision;
+      }
+      const result = await e.KEY_ADMIN.rotation(op, revision);
+      if (result.failed) return reply({}, 503);
+      if (result.conflict) return reply({}, 409);
+      return reply(result);
+    }
     if (url.pathname === "/api/apps") return await manage(req, e, reply);
     if (url.pathname === "/api/settings") {
       if (!e.SETTINGS) return reply({ editable: false });
