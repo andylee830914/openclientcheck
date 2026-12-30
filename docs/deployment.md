@@ -9,7 +9,44 @@ and still needs network access. Test mode relaxes action and hostname checks
 only on the exact localhost issuer with the dummy secret. Never expose dev
 to the Internet. Setup creates .dev.vars once and refuses to overwrite it.
 
-## Deploy to Cloudflare
+## Deploy to Cloudflare with the button
+
+Use the README's Deploy to Cloudflare button from the public source repository.
+This path creates a new repository and Worker in your own accounts using
+Cloudflare Workers Builds. It installs **single-app mode** (no database,
+analytics or admin Worker). Do not connect it to an existing deployment.
+
+1. Choose an unused Worker name and determine the HTTPS issuer URL, including
+   your existing workers.dev subdomain.
+2. Create a new managed Turnstile widget restricted to the frontend hostnames
+   (include the issuer hostname for the built-in demo). Do not enable
+   pre-clearance. Use real widget credentials.
+3. In a trusted local checkout, run `npm ci` and
+   `npm run setup -- production`. This generates a private ES256 JWK in
+   `secrets.json`. Keep that file private and back up the key. Never generate
+   a new signing key on every CI build.
+4. On the Cloudflare setup page, keep the repository root as the build directory.
+   Enter the exact issuer URL, app ID, origins, the Turnstile key pair and the
+   raw JSON value of SIGNING_KEY in the six binding prompts from
+   `.dev.vars.example`. The examples are deliberately unusable. Use the
+   defaults `npm run build` and `npm run deploy`; Workers Builds uses its
+   configured Worker secrets, not a local secrets.json file.
+5. After deployment, open the issuer URL and try the demo with and without a
+   token. Verify its JWKS and test that an unlisted origin is rejected.
+   Do not point live apps at the new issuer until these checks pass.
+
+Cloudflare can provision database bindings and run custom migration commands
+through its deploy-button flow, but managed mode also needs initial app records,
+per-app Turnstile credentials and a separately protected admin Worker. Follow
+[Managed apps](#managed-apps-optional) and [Deploy privately](#deploy-privately)
+for that upgrade. The button intentionally does not create an open admin panel
+or a database for single-app installations.
+
+See [Cloudflare's deploy-button documentation](https://developers.cloudflare.com/workers/platform/deploy-buttons/).
+The private source repository cannot provide a public deploy button; use the
+[isolated staging guide](staging.md) until release review is complete.
+
+## Deploy to Cloudflare manually
 
 1. Choose an unused Worker name in wrangler.json. Determine its exact
    https://NAME.SUBDOMAIN.workers.dev origin or configure a custom domain.

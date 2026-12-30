@@ -7,7 +7,7 @@
   "scripts": {
     "test": "npm run sdk:check && node --test test/*.js",
     "dev": "wrangler dev",
-    "deploy": "wrangler deploy --secrets-file secrets.json",
+    "deploy": "node scripts/deploy.js",
     "setup": "node setup.js",
     "report": "node report.js",
     "admin:build": "vite build admin",
@@ -23,7 +23,8 @@
     "staging:secrets": "node scripts/staging-secrets.js",
     "staging:build": "vite build --config staging/vite.config.js",
     "staging:smoke": "node scripts/staging-smoke.js",
-    "staging:test:browser": "node test/browser/staging.mjs"
+    "staging:test:browser": "node test/browser/staging.mjs",
+    "build": "npm run sdk:check"
   },
   "dependencies": {
     "@cloudflare/kumo": "^2.22.0",
@@ -48,5 +49,27 @@
   ],
   "engines": {
     "node": ">=24"
+  },
+  "cloudflare": {
+    "bindings": {
+      "ISSUER": {
+        "description": "Exact HTTPS URL for this Worker, with no trailing slash. Use the new Worker name and your workers.dev subdomain."
+      },
+      "APP_ID": {
+        "description": "Single application ID, e.g. demo-web."
+      },
+      "ORIGINS": {
+        "description": "Comma-separated exact HTTPS frontend origins, with no paths or trailing slashes. Include the issuer origin to try the demo."
+      },
+      "SITE_KEY": {
+        "description": "Public site key of a new [Turnstile widget](https://dash.cloudflare.com/?to=/:account/turnstile) restricted to your frontend hostnames."
+      },
+      "TURNSTILE_SECRET": {
+        "description": "Private secret of the same Turnstile widget. Never use a test key on a public Worker."
+      },
+      "SIGNING_KEY": {
+        "description": "Private P-256 JWK (JSON object). Generate it once with npm ci and npm run setup -- production in a trusted local checkout; copy the SIGNING_KEY value from secrets.json. Store a secure backup."
+      }
+    }
   }
 }
