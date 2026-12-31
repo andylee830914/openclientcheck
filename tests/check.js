@@ -258,3 +258,22 @@ test("playground can be disabled without affecting issuer APIs", async (t) => {
   settings.playground = true;
   assert.equal((await send("/", {}, e)).status, 200);
 });
+
+test("a dedicated playground cannot exercise the production application's protected test route", async () => {
+  const e = {
+    ...env,
+    PLAYGROUND_APP_ID: "playground",
+    ASSETS: { fetch: async () => new Response("playground") },
+  };
+  const r = await send("/?appId=web", {}, e);
+  assert.equal(r.status, 302);
+  assert.equal(r.headers.get("Location"), issuer + "/?appId=playground");
+  assert.equal((await send("/?appId=playground", {}, e)).status, 200);
+  assert.equal((await send("/protected?appId=web", {}, e)).status, 403);
+  assert.equal(
+    (await send("/config", { headers: { Origin: origin } }, e)).status,
+    200,
+  );
+  const invalid = { ...e, PLAYGROUND_APP_ID: "bad app" };
+  assert.equal((await send("/", {}, invalid)).status, 503);
+});
