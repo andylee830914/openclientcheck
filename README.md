@@ -116,6 +116,18 @@ export async function handler(request) {
 
 A valid proof is not user authentication, proof of code integrity, or resource authorization. Reusable tokens can be replayed before expiry; use independent authorization and abuse limits. Cloudflare still processes network and browser signals. Review the privacy documentation before deploying.
 
+## Repository layout
+
+- `apps/issuer/`: public verification Worker and demo assets.
+- `apps/admin/`: independent Access-protected Worker and admin UI.
+- `packages/`: installable SDK workspaces.
+- `deploy/`: manual deployment templates and D1 migrations.
+- `scripts/`: setup, deployment and maintenance commands.
+- `examples/`: isolated compatibility fixture.
+- `tests/`: automated and browser tests; `docs/`: integration and operations guides.
+
+The root `wrangler.json` is the Deploy to Cloudflare entry point.
+
 ## Development
 
 ```sh

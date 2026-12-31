@@ -4,7 +4,7 @@ node_modules/
 !.dev.vars.example
 .env*
 secrets.json
-admin/dist/
+apps/admin/dist/
 
 .next-key
 .secrets.tmp
@@ -12,7 +12,7 @@ admin/dist/
 *.tgz
 .openclientcheck-staging/
 .edgecheck-staging/
-staging/dist/
+examples/staging/dist/
 
 openclientcheck-signing-key.json
 edgecheck-signing-key.json

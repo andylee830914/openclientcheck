@@ -7,7 +7,9 @@ Open http://localhost:8787 exactly. Choose **Call without token** (401), then
 **Verify & call API** (200). The demo uses Cloudflare's always-pass test keys
 and still needs network access. Test mode relaxes action and hostname checks
 only on the exact localhost issuer with the dummy secret. Never expose dev
-to the Internet. Setup creates .dev.vars once and refuses to overwrite it.
+to the Internet. Setup creates `deploy/.dev.vars` once and refuses to overwrite it.
+If you already have a local `.dev.vars` from an earlier checkout, move it to
+`deploy/.dev.vars` instead of generating a new signing key.
 
 ## Deploy to Cloudflare with the button
 
@@ -120,7 +122,7 @@ database; do not grant Access API editing rights to the issuer pipeline.
 
 ## Deploy Simple without a database
 
-1. Choose an unused Worker name in wrangler.simple.json (separate from the managed issuer). Determine its exact
+1. Choose an unused Worker name in deploy/wrangler.simple.json (separate from the managed issuer). Determine its exact
    https://NAME.SUBDOMAIN.workers.dev origin or configure a custom domain.
 2. Create a dedicated [Turnstile widget](https://dash.cloudflare.com/?to=/:account/turnstile)
    for your application hostname(s). For a demo include the Worker hostname.
@@ -129,7 +131,7 @@ database; do not grant Access API editing rights to the issuer pipeline.
    ISSUER to the Worker HTTPS origin without trailing slash, APP_ID to your app ID,
    ORIGINS to comma-separated exact frontend HTTPS origins without paths or trailing slashes.
    Include ISSUER in ORIGINS only if using the built-in demo. For production remove
-   public/index.html and allow only your real client origins.
+   apps/issuer/public/index.html and allow only your real client origins.
 4. Run `npx wrangler login`, `npm run deploy:simple -- --dry-run`, then `npm run deploy:simple`.
    The deploy script uploads secrets via Wrangler. Back up secrets.json securely,
    never publish it or .dev.vars. Reuse the same keys across deploys.
@@ -138,7 +140,7 @@ database; do not grant Access API editing rights to the issuer pipeline.
 
 ## Integrate a web app
 
-Copy public/sdk.js into your app. Load Turnstile before calling getToken.
+Copy apps/issuer/public/sdk.js into your app. Load Turnstile before calling getToken.
 
 ```html
 <div id="widget"></div>
@@ -207,10 +209,10 @@ GET /config exposes only the public site key and app ID.
 ## Optional security metrics
 
 Read [PRIVACY.md](../PRIVACY.md) first. The default wrangler.json has no dataset.
-To opt in, align the Worker name and other settings in wrangler.metrics.json
-with your deployment. Run `npm run deploy -- --dry-run -c wrangler.metrics.json`
-and then `npm run deploy -- -c wrangler.metrics.json`. Use one dedicated dataset
-per app/environment. Adjust the table name in report.js if you rename the dataset.
+To opt in, align the Worker name and other settings in deploy/wrangler.metrics.json
+with your deployment. Run `npm run deploy -- --dry-run -c deploy/wrangler.metrics.json`
+and then `npm run deploy -- -c deploy/wrangler.metrics.json`. Use one dedicated dataset
+per app/environment. Adjust the table name in scripts/report.js if you rename the dataset.
 
 For an API in a separate Worker in the same account use the server SDK.
 Add the same analytics_engine_datasets and METRICS_ENABLED settings to that
@@ -356,7 +358,7 @@ or applying a migration. Keep a secure backup of your deployment configuration.
 
 1. Create a Cloudflare Access self-hosted application covering the entire admin
    hostname, with an allow policy limited to administrators. Configure an
-   admin-only custom domain in wrangler.admin.json, for example
+   admin-only custom domain in deploy/wrangler.admin.json, for example
    `"routes":[{"pattern":"admin.example.com","custom_domain":true}]`.
    Keep workers.dev and preview URLs disabled. Use a separate hostname from
    the public issuer and exclude this admin domain from the issuer allowlist.
@@ -366,10 +368,10 @@ or applying a migration. Keep a secure backup of your deployment configuration.
    user can change preferences when the optional KV binding is present.
 3. Run `npm run admin:deploy`. Only when opting into Analytics, set the dedicated
    account-scoped Analytics Read secret via
-   `npx wrangler secret put CF_ANALYTICS_TOKEN -c wrangler.admin.json`.
+   `npx wrangler secret put CF_ANALYTICS_TOKEN -c deploy/wrangler.admin.json`.
    Never add this credential to Vite, the issuer or a tracked config.
    Use one openclientcheck_events dataset per installation. If renamed, change
-   the static dataset in admin-worker.js and report.js together.
+   the static dataset in apps/admin/worker.js and scripts/report.js together.
 4. Confirm anonymous access is denied and the permitted admin sees real data.
    The dashboard groups sampled results over 1 hour, 24 hours or 7 days.
    No demo fallback appears in production. Empty data may mean no events.
@@ -378,8 +380,8 @@ or applying a migration. Keep a secure backup of your deployment configuration.
 ### Optional shared controls
 
 No KV is required to view statistics. To enable editing, provision a dedicated
-KV namespace and add the same top-level entry to wrangler.admin.json and
-wrangler.metrics.json, replacing the ID.
+KV namespace and add the same top-level entry to deploy/wrangler.admin.json and
+deploy/wrangler.metrics.json, replacing the ID.
 
 ```json
 "kv_namespaces": [{"binding":"SETTINGS","id":"YOUR_NAMESPACE_ID"}]
@@ -390,7 +392,7 @@ SETTINGS bound, an absent preference or read error disables collection.
 An explicit save overrides static metrics flags. Workers KV is eventually
 consistent. Allow time for changes to propagate. Reads add cost and latency
 to the issuer's exchange, config and protected endpoints. For external
-API Workers import withSettings from metrics.js and pass
+API Workers import `withSettings` from `@openclientcheck/server` and pass
 `await withSettings(env)` instead of env into apiCheck on each request.
 A METRICS binding is still needed to write. Switching off collection does
 not delete existing events. Remove SETTINGS only after setting the static
@@ -405,9 +407,10 @@ original single-app setup still works. For a manual upgrade of an existing
 single-app issuer:
 
 1. Create a dedicated D1 database. Add the same top-level
-   `"d1_databases":[{"binding":"DB","database_name":"openclientcheck","database_id":"YOUR_ID"}]`
-   to the issuer config you use and wrangler.admin.json.
-   Run `npx wrangler d1 migrations apply DB --remote -c wrangler.admin.json`.
+   `"d1_databases":[{"binding":"DB","database_name":"openclientcheck","database_id":"YOUR_ID","migrations_dir":"migrations/registry"}]`
+   to the manual issuer config under `deploy/` and `deploy/wrangler.admin.json`.
+   The root button configuration uses `deploy/migrations/registry` instead.
+   Run `npx wrangler d1 migrations apply DB --remote -c deploy/wrangler.admin.json`.
 2. Deploy the Access-protected admin first. Only grant access to trusted
    operators. Register the existing APP_ID and origins before switching
    the issuer. Store a JSON string in the issuer's APP_CREDENTIALS secret,
@@ -512,7 +515,7 @@ The console sees public key IDs, phase and earliest next-action time.
 
 ### One-time setup
 
-1. Start with wrangler.managed.json and wrangler.admin-managed.json.
+1. Start with deploy/wrangler.managed.json and deploy/wrangler.admin-managed.json.
    Carry over all existing names, custom domains, Access settings and optional
    DB, SETTINGS, METRICS and custom provider bindings. Match the KEY_ADMIN
    service name to the issuer Worker. Set KEY_OPERATORS to a comma-separated
@@ -521,7 +524,7 @@ The console sees public key IDs, phase and earliest next-action time.
    are both required. Only trusted infrastructure operators may bind KeyAdmin.
 2. Create a **separate** D1 database and set its UUID in KEY_DB on the
    issuer only. Do not bind it to the admin Worker. Apply the separate schema
-   with `npx wrangler d1 migrations apply KEY_DB --remote -c wrangler.managed.json`.
+   with `npx wrangler d1 migrations apply KEY_DB --remote -c deploy/wrangler.managed.json`.
    No app registry DB is required for key management.
 3. Generate a unique wrapping secret (32 cryptographically random bytes as 64
    hex characters) in a trusted secret manager. Back it up separately and set
@@ -533,10 +536,10 @@ The console sees public key IDs, phase and earliest next-action time.
    the first key itself. Fresh installations cannot sign until step 6.
    For an existing issuer the original static key stays active during prepare.
 5. Build the admin with `npm run admin:build`, deploy using
-   `npx wrangler deploy -c wrangler.admin-managed.json`. Under **Keys**, choose **Initialize keys** once. Verify that the displayed kid matches the current JWKS
+   `npx wrangler deploy -c deploy/wrangler.admin-managed.json`. Under **Keys**, choose **Initialize keys** once. Verify that the displayed kid matches the current JWKS
    when migrating. Stop on mismatch. Do not change the issuer URL.
-6. Set KEY_MODE to managed in wrangler.managed.json and deploy the issuer
-   with `npx wrangler deploy -c wrangler.managed.json`. Verify service health,
+6. Set KEY_MODE to managed in deploy/wrangler.managed.json and deploy the issuer
+   with `npx wrangler deploy -c deploy/wrangler.managed.json`. Verify service health,
    public JWKS and a token exchange. Remove the legacy SIGNING_KEY secret and
    stop re-uploading secrets.json. Keep using these managed configs for future
    deploys. Managed mode never falls back to a local signing key on read errors.
@@ -563,7 +566,7 @@ caching. Protect and test recovery of the wrapping secret and database together.
 
 | Feature                          | Single-app                | Managed apps                                          |
 | -------------------------------- | ------------------------- | ----------------------------------------------------- |
-| Issuer config                    | wrangler.simple.json      | wrangler.json (button) or wrangler.apps.json (manual) |
+| Issuer config                    | deploy/wrangler.simple.json      | wrangler.json (button) or deploy/wrangler.apps.json (manual) |
 | App configuration                | Worker vars and Secrets   | Kumo and D1                                           |
 | Regular JWT verification         | Local                     | Local or current policy lookup                        |
 | Limited-use tokens, debug tokens | Unavailable               | Requires DB                                           |
@@ -579,14 +582,14 @@ bindings. See [cost protection](cost-protection.md).
 configs, replace example UUIDs, back up the database, and run:
 
 ```sh
-npx wrangler d1 migrations apply DB --remote -c wrangler.apps.json
+npx wrangler d1 migrations apply DB --remote -c deploy/wrangler.apps.json
 ```
 
 Only pending migrations are applied. Existing apps retain their configured TTL
 and mode. Legacy 10/30/60 policies map to Low/Standard/High. New managed apps
 default to 1800 seconds and Standard. Register apps
 and configure APP_CREDENTIALS before deploying with
-`npm run deploy -- -c wrangler.apps.json`. Retain the ten-minute cleanup
+`npm run deploy -- -c deploy/wrangler.apps.json`. Retain the ten-minute cleanup
 schedule. If managed signing is already enabled, merge DB, rate limits
 and triggers into the existing managed configuration and preserve KEY_DB,
 KEY_MODE, service bindings and secrets. Never switch back to static keys.
@@ -641,3 +644,37 @@ enforce validation and atomic consumption. Missing storage fails closed.
 The issuer cannot authorize a user to perform an action. Enforce permissions
 and application idempotency separately. A consumed token cannot be retried,
 even if a later operation fails. Reacquire one for an authorized retry.
+
+
+## Updating an earlier local configuration
+
+The repository layout changed before the first public release. The Worker names,
+bindings, HTTP routes, npm package exports and numbered migration files are unchanged.
+The root `wrangler.json` remains the managed install entry point. Review your
+local changes before pulling; keep backups of existing configuration and private
+keys. Do not provision a new database or re-enroll an app just to update paths.
+
+For manual configurations under `deploy/`, use the updated templates and copy
+your existing account, Worker, routes, variables and binding IDs into them. If
+you kept a custom configuration in the repository root, its paths are relative
+to that file instead.
+
+For older generated **root Admin** configurations, update only the following
+fields before running `admin:setup` or `admin:access` again:
+
+- `main`: `apps/admin/worker.js`
+- `assets.directory`: `./apps/admin/dist`
+- `d1_databases[0].migrations_dir`: `deploy/migrations/registry`
+
+For older generated **staging** configurations in
+`.openclientcheck-staging/<label>-<mode>/`, update only the affected paths:
+
+| Field | Issuer fixture | Optional Admin fixture |
+| --- | --- | --- |
+| `main` | `../../examples/staging/worker.js` | `../../apps/admin/worker.js` |
+| `assets.directory` | `../../examples/staging/dist` | `../../apps/admin/dist` |
+| `DB.migrations_dir` | `../../deploy/migrations/registry` | `../../deploy/migrations/registry` |
+
+Leave unrelated fields and secrets untouched. Run a Wrangler dry run before
+redeploying. Existing D1 migration tracking continues to use the original
+migration filenames.

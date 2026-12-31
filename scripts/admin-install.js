@@ -11,7 +11,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { isDeepStrictEqual, parseArgs } from "node:util";
 import { randomUUID } from "node:crypto";
 import { initialAppSql } from "./deploy.js";
-import { trafficMetadata } from "../traffic.js";
+import { trafficMetadata } from "../apps/issuer/src/traffic.js";
 import {
   configuredOrigin,
   customHostname,
@@ -90,13 +90,13 @@ export function createAdminConfig(issuerConfig, options = {}) {
   return {
     name,
     ...(account ? { account_id: account } : {}),
-    main: "admin-worker.js",
+    main: "apps/admin/worker.js",
     compatibility_date: "2026-06-01",
     workers_dev: !routes,
     preview_urls: false,
     ...(routes ? { routes } : {}),
     assets: {
-      directory: "./admin/dist",
+      directory: "./apps/admin/dist",
       binding: "UI",
       run_worker_first: true,
     },
@@ -108,7 +108,10 @@ export function createAdminConfig(issuerConfig, options = {}) {
       TRAFFIC_LIMITS: trafficMetadata(issuerConfig),
     },
     d1_databases: [
-      { ...managedDatabase(issuerConfig), migrations_dir: "migrations" },
+      {
+        ...managedDatabase(issuerConfig),
+        migrations_dir: "deploy/migrations/registry",
+      },
     ],
   };
 }
@@ -156,9 +159,9 @@ function assertAdminConfig(path, config) {
   if (
     dirname(resolve(path)) !== resolve(root) ||
     basename(path) !== adminConfigPath(config.name) ||
-    config.main !== "admin-worker.js" ||
+    config.main !== "apps/admin/worker.js" ||
     config.preview_urls !== false ||
-    config.assets?.directory !== "./admin/dist" ||
+    config.assets?.directory !== "./apps/admin/dist" ||
     config.assets?.binding !== "UI" ||
     config.assets?.run_worker_first !== true ||
     config.d1_databases?.length !== 1 ||
@@ -230,7 +233,7 @@ function command(file, args, { capture = false, env = process.env } = {}) {
 function deployAdmin(path, config, dryRun = false) {
   assertAdminConfig(path, config);
   const env = accountEnv(config);
-  command(vite, ["build", "admin"], { env });
+  command(vite, ["build", "apps/admin"], { env });
   command(wrangler, ["deploy", "-c", path, ...(dryRun ? ["--dry-run"] : [])], {
     env,
   });
@@ -378,7 +381,7 @@ export async function runAdmin(mode, args) {
       writeNew(temp, updated);
       // Validate the original name/path separately, then use a disposable
       // file solely for Wrangler dry-run (assets and imports stay root-relative).
-      command(vite, ["build", "admin"], { env: accountEnv(updated) });
+      command(vite, ["build", "apps/admin"], { env: accountEnv(updated) });
       command(wrangler, ["deploy", "--dry-run", "-c", temp], {
         env: accountEnv(updated),
       });

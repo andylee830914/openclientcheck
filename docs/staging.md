@@ -17,7 +17,8 @@ Use a unique label for each test installation (for example, `qa20270101`).
 - Optional separately named admin Worker, protected by Cloudflare Access before deployment.
 
 No existing domains, routes, widgets, signing keys, databases or Worker settings
-should be modified. Do not use production resource IDs. Generated configuration and
+should be modified. For a previously generated local stage configuration, see
+[updating its paths](deployment.md#updating-an-earlier-local-configuration). Do not use production resource IDs. Generated configuration and
 secrets stay under the ignored `.openclientcheck-staging/` folder. Analytics and
 observability are off. The fixture has a coarse staging-only rate limit in addition
 to the issuer's per-app exchange limit; it is not a substitute for abuse testing.
