@@ -11,12 +11,12 @@ npm ci
 npm run dev
 ```
 
-Edit guides in `src/content/docs/`. Navigation is defined in `astro.config.ts`. The site includes local search, light and dark appearance, Markdown pages, and machine-readable documentation indexes.
+Edit guides in `src/content/docs/`. Navigation is defined in `astro.config.ts`. The site includes local search, light and dark appearance, Markdown pages, and machine-readable documentation indexes. Run the first build before linting so Nimbus generates its local lint configuration.
 
 ```sh
+npm run build
 npm run lint:docs
 npm run typecheck
-npm run build
 npm test
 npm run preview
 npm run deploy:dry-run
