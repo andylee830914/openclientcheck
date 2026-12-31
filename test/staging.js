@@ -1,3 +1,4 @@
+import { allowLimits } from "./helpers/limit-fixture.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
@@ -60,7 +61,7 @@ test("staging plan isolates every resource from normal configurations", () => {
         (x) => x.namespace_id,
       ),
     ).size,
-    8,
+    26,
   );
   assert.throws(() => stagingPlan({ ...settings, mode: "managed" }));
   assert.throws(() => stagingPlan({ ...settings, mode: "simple", dbId }));
@@ -90,7 +91,7 @@ async function fixture(t, mode) {
     ),
     TURNSTILE_SECRET: "test-private-key",
     SITE_KEY: "test-public-key",
-    LIMIT: { limit: async () => ({ success: true }) },
+    ...allowLimits(),
     LIMIT_STAGING: { limit: async () => ({ success: true }) },
   };
   if (mode === "managed") {
@@ -99,6 +100,7 @@ async function fixture(t, mode) {
     db.exec(readFileSync("migrations/0001_apps.sql", "utf8"));
     db.exec(readFileSync("migrations/0002_policies.sql", "utf8"));
     db.exec(readFileSync("migrations/0003_installation.sql", "utf8"));
+    db.exec(readFileSync("migrations/0004_traffic_profiles.sql", "utf8"));
     db.exec(p.seedSql);
     env.DB = {
       prepare(sql) {

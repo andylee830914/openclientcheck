@@ -6,7 +6,13 @@ let keys = {
   active: "demo-current",
   after: 0,
 };
-const registry = { managed: true, apps: [], tokens: [] };
+import { DEFAULT_TRAFFIC_PROFILES, DEFAULT_CEILINGS } from "../traffic.js";
+const registry = {
+  managed: true,
+  apps: [],
+  tokens: [],
+  traffic: { profiles: DEFAULT_TRAFFIC_PROFILES, ceilings: DEFAULT_CEILINGS },
+};
 let prefs = { enabled: true, sites: false, editable: true };
 export function demo(path, value) {
   if (path === "/api/keys") {

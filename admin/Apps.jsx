@@ -6,6 +6,7 @@ import {
   Switch,
   Button,
   Badge,
+  Select,
 } from "@cloudflare/kumo";
 const blank = {
   provider: "turnstile",
@@ -15,8 +16,8 @@ const blank = {
   debug: false,
   revision: 0,
   mode: "enforce",
-  ttl: 600,
-  rpm: 30,
+  ttl: 1800,
+  rate_profile: "standard",
   refresh: false,
 };
 export function Apps({ initial, api }) {
@@ -114,14 +115,24 @@ export function Apps({ initial, api }) {
             checked={draft.refresh}
             onCheckedChange={(refresh) => edit({ ...draft, refresh })}
           />
-          <div>Exchanges per minute per IP</div>
-          <Tabs
-            value={String(draft.rpm)}
-            tabs={[10, 30, 60].map((r) => ({
-              value: String(r),
-              label: String(r),
-            }))}
-            onValueChange={(v) => edit({ ...draft, rpm: Number(v) })}
+          <Select
+            label="Traffic profile"
+            value={draft.rate_profile}
+            onValueChange={(rate_profile) =>
+              rate_profile && edit({ ...draft, rate_profile })
+            }
+            items={Object.entries(data.traffic?.profiles ?? {}).map(
+              ([value, profile]) => ({
+                value,
+                label: `${profile.label} · ${profile.ip.toLocaleString("en-US")} / IP · ${profile.app.toLocaleString("en-US")} / app`,
+              }),
+            )}
+            disabled={!data.traffic}
+            description={
+              data.traffic
+                ? `Requests/minute per Cloudflare location. Issuer ceilings: ${data.traffic.ceilings.ip.toLocaleString("en-US")} / IP and ${data.traffic.ceilings.issuer.toLocaleString("en-US")} total.`
+                : "Sync the issuer configuration with the Admin installer to show actual limits."
+            }
           />
           <div>Regular API verification mode</div>
           <Tabs
@@ -183,7 +194,9 @@ export function Apps({ initial, api }) {
           <div className="line">
             <b>
               {d.id} · {d.provider} · {d.ttl} sec ·{" "}
-              {d.mode === "enforce" ? "Enforce" : "Monitor"}{" "}
+              {data.traffic?.profiles?.[d.rate_profile]?.label ??
+                d.rate_profile}{" "}
+              · {d.mode === "enforce" ? "Enforce" : "Monitor"}{" "}
               <Badge variant={d.enabled ? "success" : "neutral"}>
                 {d.enabled ? "Enabled" : "Disabled"}
               </Badge>

@@ -1,3 +1,4 @@
+import { trafficMetadata } from "../traffic.js";
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -12,6 +13,7 @@ const configName = "wrangler.json";
 export function initialAppSql(config) {
   const { ISSUER, APP_ID, ORIGINS } = config.vars || {};
   managedDatabase(config);
+  trafficMetadata(config);
   if (
     !httpsOrigin(ISSUER) ||
     typeof APP_ID !== "string" ||

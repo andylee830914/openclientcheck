@@ -15,19 +15,41 @@ pre-rename preview tokens are not supported.
 
 ## Standalone web SDK
 
-`createClientCheck({ issuer, appId, siteKey?, container?, provider?, challenge?, debugToken?, isTokenAutoRefreshEnabled? })`
+`createClientCheck({ issuer, appId, siteKey?, container?, appearance?, provider?, challenge?, debugToken?, isTokenAutoRefreshEnabled? })`
 returns a client with `getToken(force?)`, `getLimitedUseToken(action)`, and
 `stop()`.
 
 With only an issuer and app ID, the SDK reads public configuration and lazily
-loads Turnstile when a challenge is needed. Specify a container selector or
-element to choose where the challenge appears; otherwise a temporary visible
-container is created. Custom providers require `provider: "custom"` and a
-fresh `challenge` callback. Proofs and tokens are never put in URLs.
+loads Turnstile when a challenge is needed. Managed Turnstile uses
+`appearance: "interaction-only"` by default: the SDK mounts the real widget
+without showing a verification panel. The official before-interactive
+callback opens an accessible native modal with a translucent backdrop only
+when visitor interaction is required. The panel stays open while the proof
+is exchanged for a JWT; success, failure, timeout, cancellation or
+`stop()` remove it and restore focus. Cancellation is not a bypass and
+no protected request should proceed without a verified JWT. Invisible
+widgets never open the modal. Older browsers without native dialogs fall
+back to inline rendering.
+
+Provide a `container` selector or element to own the widget's placement
+instead of the SDK modal. With an explicit container you can choose
+`appearance: "always"`, `"execute"`, or `"interaction-only"`.
+Custom providers require `provider: "custom"` and a fresh `challenge`
+callback; the built-in Turnstile modal is not used with them.
+Proofs and tokens are never put in URLs.
 
 Concurrent regular calls share one exchange. The regular token is cached in
-memory; force refresh bypasses that cache. Auto-refresh is opt-in or inherits
-issuer policy. Call `stop()` on teardown.
+memory (30 minutes by default); force refresh bypasses that cache. Auto-refresh
+is opt-in or inherits issuer policy and uses jitter around half the lifetime.
+A 429 or temporary failure creates a bounded cooldown; subsequent calls do not
+start another challenge while the cooldown is active. Handle
+`ClientCheckRetryError` (status, retryAfterMs) without retrying sooner. An
+already-valid cached regular token can still be returned on demand before its
+expiry. Force refresh and limited-use requests never substitute a cached proof.
+Call `stop()` on teardown to cancel pending widget verification and stop
+the SDK refresh timer. Firebase integrations can call
+`provider.stop()` to cancel its pending OpenClientCheck verification;
+disable Firebase's own auto-refresh separately.
 
 ## Firebase compatibility
 
@@ -67,7 +89,10 @@ const token = await client.getLimitedUseToken("notebook.generate");
 
 // Firebase adapter (not firebase/app-check's getLimitedUseToken)
 import { getOpenClientCheckLimitedUseToken } from "@openclientcheck/firebase";
-const { token: limitedToken } = await getOpenClientCheckLimitedUseToken(provider, "notebook.generate");
+const { token: limitedToken } = await getOpenClientCheckLimitedUseToken(
+  provider,
+  "notebook.generate",
+);
 ```
 
 Firebase's limited-use API does not pass an OpenClientCheck action to CustomProvider;
@@ -82,7 +107,7 @@ const verify = createRequestVerifier({
   issuer: "https://check.example.com",
   appId: "viewer",
   origins: ["https://app.example.com"],
-  limited: { db: env.DB, action: "notebook.generate" }
+  limited: { db: env.DB, action: "notebook.generate" },
 });
 const claims = await verify(request);
 ```
@@ -95,14 +120,22 @@ authorized retry requires a new token; application idempotency is separate.
 
 ```ts
 import { Hono } from "hono";
-import { openClientCheck, type OpenClientCheckVariables } from "@openclientcheck/hono";
+import {
+  openClientCheck,
+  type OpenClientCheckVariables,
+} from "@openclientcheck/hono";
 const app = new Hono<{ Variables: OpenClientCheckVariables }>();
-app.use("/api/*", openClientCheck({
-  issuer: "https://check.example.com",
-  appId: "viewer",
-  origins: ["https://app.example.com"],
-}));
-app.get("/api/data", c => c.json({ ok: true, app: c.get("openclientcheck").aud }));
+app.use(
+  "/api/*",
+  openClientCheck({
+    issuer: "https://check.example.com",
+    appId: "viewer",
+    origins: ["https://app.example.com"],
+  }),
+);
+app.get("/api/data", (c) =>
+  c.json({ ok: true, app: c.get("openclientcheck").aud }),
+);
 ```
 
 Handle CORS preflight before the guard. Middleware fails closed and attaches

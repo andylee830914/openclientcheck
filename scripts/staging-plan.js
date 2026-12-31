@@ -4,6 +4,7 @@ import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import { initialAppSql } from "./deploy.js";
+import { trafficBindings, trafficMetadata } from "../traffic.js";
 
 const labelPattern = /^[a-z0-9](?:[a-z0-9-]{0,17}[a-z0-9])?$/;
 const subdomainPattern = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
@@ -57,7 +58,7 @@ export function stagingPlan({
       .update(accountId + ":" + name)
       .digest()
       .readUInt32BE() % 900000000;
-  const base = 100000000 + seed;
+  const base = 100000000 + (seed % 27000000) * 32;
   const config = {
     name,
     account_id: accountId,
@@ -68,27 +69,19 @@ export function stagingPlan({
     assets: {
       directory: "../../staging/dist",
       binding: "ASSETS",
-      run_worker_first: true,
+      run_worker_first: [
+        "/exchange",
+        "/config",
+        "/protected",
+        "/.well-known/jwks.json",
+        "/staging/*",
+      ],
     },
     ratelimits: [
-      {
-        name: "LIMIT",
-        namespace_id: String(base),
-        simple: { limit: 30, period: 60 },
-      },
-      {
-        name: "LIMIT_LOW",
-        namespace_id: String(base + 1),
-        simple: { limit: 10, period: 60 },
-      },
-      {
-        name: "LIMIT_HIGH",
-        namespace_id: String(base + 2),
-        simple: { limit: 60, period: 60 },
-      },
+      ...trafficBindings(base),
       {
         name: "LIMIT_STAGING",
-        namespace_id: String(base + 3),
+        namespace_id: String(base + 20),
         simple: { limit: 120, period: 60 },
       },
     ],
@@ -98,8 +91,8 @@ export function stagingPlan({
       ISSUER: origin,
       APP_ID: "staging-viewer",
       ORIGINS: origin,
-      TOKEN_TTL_SECONDS: 600,
-      EXCHANGE_RPM: 30,
+      TOKEN_TTL_SECONDS: 1800,
+      RATE_PROFILE: "standard",
       CHECK_MODE: "enforce",
       AUTO_REFRESH: false,
       METRICS_ENABLED: "false",
@@ -138,6 +131,7 @@ export function stagingPlan({
           ACCESS_ISSUER: accessIssuer,
           ACCESS_AUD: accessAud,
           CF_ACCOUNT_ID: accountId,
+          TRAFFIC_LIMITS: trafficMetadata(config),
         },
         d1_databases: config.d1_databases,
       }
