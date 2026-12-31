@@ -1,10 +1,14 @@
 ---
 title: "OpenClientCheck"
 description: "Verify clients without identifying users."
+seoTitle: "Open-source Firebase App Check Alternative"
+seoDescription: "An open-source, self-hosted alternative to Firebase App Check for web apps and custom APIs, powered by Cloudflare Workers and Turnstile."
 slug: "index"
 ---
 
-OpenClientCheck is a self-hosted client attestation service for Cloudflare Workers. It issues short-lived, signed proofs to help protect public APIs, without requiring users to sign in or a Firebase project.
+OpenClientCheck is an open-source, self-hosted client attestation service built for Cloudflare Workers. It helps protect web apps and custom APIs with short-lived signed proofs, without requiring users to sign in or a Firebase project.
+
+It is an alternative to Firebase App Check for web apps and custom backends. Use the standalone browser SDK, or integrate the [Firebase App Check JavaScript SDK](sdk/firebase.md) through its custom provider. OpenClientCheck does not issue tokens accepted by Firebase services or replace native device attestation.
 
 **Developer preview.** The npm SDKs are not published yet. Follow the [Quickstart](quickstart.md) to evaluate matching issuer and SDK versions.
 

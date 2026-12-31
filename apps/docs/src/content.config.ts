@@ -13,6 +13,9 @@ export const collections = {
         // Nimbus docs are agent-friendly by default. Set `audience: human`
         // to flag a page that's written primarily for human readers.
         audience: z.literal("human").optional(),
+        // Search and social metadata can be more descriptive than the page heading.
+        seoTitle: z.string().min(1).optional(),
+        seoDescription: z.string().min(1).optional(),
       },
     }),
   ),

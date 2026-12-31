@@ -14,7 +14,7 @@ const nimbusConfig = defineNimbusConfig({
   // A project Pages site does not own the github.io domain root.
   ...(base !== "/" ? { agents: { discovery: false } } : {}),
   title: "OpenClientCheck",
-  description: "Self-hosted client verification for public APIs.",
+  description: "Open-source, self-hosted client attestation for web apps and custom APIs on Cloudflare Workers.",
   locale: "en",
   github: "https://github.com/andylee830914/openclientcheck",
   socialImageAlt: "OpenClientCheck documentation",
