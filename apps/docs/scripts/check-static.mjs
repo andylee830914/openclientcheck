@@ -61,6 +61,23 @@ for (const file of ["index.html", "404.html", ".nojekyll", "robots.txt", "sitema
   assert.ok(existsSync(resolve(dist, file)), file);
 }
 assert.ok(!existsSync(resolve(dist, "_worker.js")), "Docs must not contain a runtime Worker");
-assert.ok(readFileSync(resolve(dist, "index.html"), "utf8").includes("OpenClientCheck"));
+const homepage = readFileSync(resolve(dist, "index.html"), "utf8");
+const seoTitle = "Open-source Firebase App Check Alternative | OpenClientCheck";
+const seoDescription = "An open-source, self-hosted alternative to Firebase App Check for web apps and custom APIs, powered by Cloudflare Workers and Turnstile.";
+assert.equal([...homepage.matchAll(/<title>([^<]*)<\/title>/g)].length, 1);
+assert.ok(homepage.includes(`<title>${seoTitle}</title>`));
+for (const [tag, attr, value] of [
+  ["name", "description", seoDescription],
+  ["property", "og:title", seoTitle],
+  ["property", "og:description", seoDescription],
+  ["name", "twitter:title", seoTitle],
+  ["name", "twitter:description", seoDescription],
+]) {
+  assert.ok(homepage.includes(`<meta ${tag}="${attr}" content="${value}"`), attr);
+}
+assert.match(homepage, /<h1\b[^>]*>OpenClientCheck<\/h1>/);
+assert.ok(homepage.includes("Verify clients without identifying users."));
+const firebasePage = readFileSync(resolve(dist, "sdk/firebase/index.html"), "utf8");
+assert.ok(firebasePage.includes("<title>Firebase App Check adapter | OpenClientCheck</title>"));
 assert.ok(!readFileSync(resolve(dist, "llms-full.txt"), "utf8").includes("AI-friendly OpenClientCheck · proposal"), "Maintainer proposal must not be published");
 console.log("Verified prerendered HTML, internal links and assets, Markdown, MDX, search, sitemap and agent index for " + documents.length + " canonical guides.");

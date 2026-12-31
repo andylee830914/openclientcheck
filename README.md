@@ -2,7 +2,7 @@
 
 **Verify clients without identifying users.**
 
-A self-hosted, privacy-conscious app attestation service for Cloudflare Workers. Protect public APIs with short-lived signed proofs, without requiring user accounts or a Firebase project.
+An open-source, self-hosted client attestation service for Cloudflare Workers. An alternative to Firebase App Check for web apps and custom APIs, with short-lived signed proofs and no required user accounts or Firebase project.
 
 ## Features
 
@@ -107,7 +107,7 @@ export async function handler(request) {
 
 ## Documentation
 
-The [Nimbus documentation site](apps/docs/README.md) is a static GitHub Pages site with searchable guides and Markdown for agents.
+Read the [official documentation](https://www.andylee.tw/openclientcheck/) for deployment, integration, and security guides. The [Nimbus site](apps/docs/README.md) includes searchable guides and Markdown for agents.
 
 - [User guides and reference](docs/README.md)
 - [Deployment](docs/guides/deploy/managed.md) and [isolated staging](docs/guides/deploy/staging.md)
