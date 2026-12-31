@@ -4,7 +4,7 @@ These controls support a GDPR assessment. They do not establish compliance.
 
 | Flow | Processing and retention |
 | --- | --- |
-| Browser | The demo loads Turnstile on verification click. The standalone SDK holds a reusable JWT in memory, valid 2–60 minutes (10 by default). The standalone SDK has no EdgeCheck tracking cookie or persistent browser storage. The optional Firebase adapter delegates caching to Firebase, which may persist reusable tokens in IndexedDB. Review your own embedded script load timing. |
+| Browser | The demo loads Turnstile on verification click. The standalone SDK holds a reusable JWT in memory, valid 2–60 minutes (10 by default). The standalone SDK has no OpenClientCheck tracking cookie or persistent browser storage. The optional Firebase adapter delegates caching to Firebase, which may persist reusable tokens in IndexedDB. Review your own embedded script load timing. |
 | Worker | Reads IP for rate limiting and checks Origin. Siteverify receives challenge and secret without an explicit remoteip field. The JWT contains origin, random jti, app, issuer and times. Keep tokens out of logs. |
 | Cloudflare | Network services and Turnstile still process network and browser signals. Cloudflare acts as processor for protection and controller for improving detection. Review its separate notices and retention. |
 | Optional Analytics Engine | One timestamped point per recorded decision. Fixed stage, result, mode, route number and site number. No IP, URL, raw hostname, user agent, token, JTI or account ID in the payload. Provider retention is three months. The 24-hour report does not shorten it. |

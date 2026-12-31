@@ -11,7 +11,7 @@ const response = await fetch(
     redirect: "error",
     headers: { Authorization: "Bearer " + CF_ANALYTICS_TOKEN },
     body: `SELECT blob1,blob2,blob3,blob4,blob5,SUM(_sample_interval) AS events
-FROM edgecheck_events WHERE timestamp >= NOW() - INTERVAL '1' DAY
+FROM openclientcheck_events WHERE timestamp >= NOW() - INTERVAL '1' DAY
 GROUP BY blob1,blob2,blob3,blob4,blob5 FORMAT JSON`,
   },
 );

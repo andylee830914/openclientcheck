@@ -1,6 +1,6 @@
 # Security
 
-EdgeCheck provides application attestation, not user authentication or proof of
+OpenClientCheck provides application attestation, not user authentication or proof of
 code integrity. Do not treat a valid JWT as authorization to perform an action.
 Configure independent authentication, resource authorization and rate limits.
 

@@ -15,7 +15,7 @@ async function wrapping(e, rev, iv) {
       name: "AES-GCM",
       iv,
       additionalData: utf8.encode(
-        JSON.stringify(["edgecheck-v1", e.ISSUER, rev]),
+        JSON.stringify(["openclientcheck-v1", e.ISSUER, rev]),
       ),
     },
     key,

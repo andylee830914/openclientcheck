@@ -1,8 +1,8 @@
-import { createRequestVerifier } from "@edgecheck/server";
+import { createRequestVerifier } from "@openclientcheck/server";
 
 /** Enforce app attestation before the route executes. Handle authentication,
  * authorization and CORS separately. This middleware intentionally fails closed. */
-export function edgeCheck(options) {
+export function openClientCheck(options) {
   const verify = createRequestVerifier(options);
   return async (context, next) => {
     let claims;
@@ -11,7 +11,7 @@ export function edgeCheck(options) {
     } catch {
       return context.json({ error: "App check required" }, 401);
     }
-    context.set("edgecheck", claims);
+    context.set("openclientcheck", claims);
     return next();
   };
 }

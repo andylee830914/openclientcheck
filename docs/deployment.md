@@ -25,7 +25,7 @@ and limited-use token receipts. No admin Worker or analytics is enabled.
    alone is enough; no checkout is needed. In a private directory, run:
 
    ```sh
-   node -e 'const {generateKeyPairSync}=require("node:crypto"); const {writeFileSync}=require("node:fs"); const {privateKey}=generateKeyPairSync("ec",{namedCurve:"prime256v1"}); writeFileSync("edgecheck-signing-key.json",JSON.stringify(privateKey.export({format:"jwk"})),{mode:0o600,flag:"wx"})'
+   node -e 'const {generateKeyPairSync}=require("node:crypto"); const {writeFileSync}=require("node:fs"); const {privateKey}=generateKeyPairSync("ec",{namedCurve:"prime256v1"}); writeFileSync("openclientcheck-signing-key.json",JSON.stringify(privateKey.export({format:"jwk"})),{mode:0o600,flag:"wx"})'
    ```
 
    Keep the file private and back up the key. Copy its JSON into the
@@ -63,14 +63,61 @@ apps, configure the complete APP_CREDENTIALS JSON map in Worker Secrets
 After enrollment, the D1 registry is authoritative for app origins, enablement,
 policy and debug settings. Do not edit the initial app ID to enroll another app.
 
-The optional Kumo admin Worker uses the same D1 database but must remain
-separate and protected by Cloudflare Access. Follow [Deploy privately](#deploy-privately);
-bind the newly provisioned database as DB and leave analytics disabled unless
-you explicitly opt in. The public issuer never serves the admin UI.
+The optional Kumo admin Worker uses the same D1 database but remains separate
+and protected by Cloudflare Access. Follow
+[Guided admin installation](#guided-admin-installation); it reuses the new DB
+binding and leaves analytics disabled. The public issuer never serves the admin UI.
 
 See [Cloudflare's deploy-button documentation](https://developers.cloudflare.com/workers/platform/deploy-buttons/).
 The private source repository cannot provide a public deploy button; use the
 [isolated staging guide](staging.md) until release review is complete.
+
+## Preview rename
+
+OpenClientCheck uses the new resource names and token identifiers from its first
+deployment. The earlier unpublished preview was not deployed. For development,
+use a fresh local test database and fresh temporary keys rather than reusing
+pre-rename local state. The deployment button points to the current source
+repository until the repository itself is renamed. Never modify an unrelated
+database or rotate existing production application credentials.
+
+## Use a custom issuer domain
+
+The button defaults to a workers.dev origin. Choose the final issuer before
+integrating SDKs and backend verifiers. To use an owned custom domain, configure
+it in the same deployment repository's `wrangler.json`:
+
+```json
+{
+  "workers_dev": false,
+  "routes": [{ "pattern": "check.example.com", "custom_domain": true }],
+  "vars": {
+    "ISSUER": "https://check.example.com",
+    "APP_ID": "demo-web",
+    "ORIGINS": "https://app.example.com"
+  }
+}
+```
+
+Merge these fields into your existing config; keep the provisioned D1 UUID,
+other bindings and the signing key unchanged. The managed deploy script
+requires the exact issuer hostname to match either the configured workers.dev
+Worker or an explicit custom-domain route. It rejects mismatches before any
+D1 write. A zone and permission to attach its custom domain are required.
+Configure the route and update the deployed issuer together; changing
+`ISSUER` alone is not a domain migration.
+
+The first-app enrollment is idempotent. After installation, update allowed
+frontend origins in the Admin console (including the new issuer origin only
+if you want the demo), and update the widget's allowed hostnames. Existing
+tokens and verifiers are pinned to the old issuer URL; update integrations
+before retiring the old endpoint. Do not rotate the signing key just to
+change domain. Do not enable Access on the public issuer.
+
+See [Custom Domains](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/)
+for zone permissions and route setup. If Workers Builds cannot apply native
+migrations, ensure its existing deployment token can write the provisioned D1
+database; do not grant Access API editing rights to the issuer pipeline.
 
 ## Deploy Simple without a database
 
@@ -98,8 +145,8 @@ Copy public/sdk.js into your app. Load Turnstile before calling getToken.
 <div id="widget"></div>
 <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"></script>
 <script type="module">
-  import { createAppCheck } from "./sdk.js";
-  const client = createAppCheck({
+  import { createClientCheck } from "./sdk.js";
+  const client = createClientCheck({
     issuer: "https://check.example.com",
     appId: "demo-web",
     siteKey: "YOUR_PUBLIC_SITE_KEY",
@@ -121,7 +168,7 @@ Use the server SDK and initialize once per process or isolate. See [SDK integrat
 Pin the issuer and app ID in trusted server configuration.
 
 ```js
-import { verifier } from "@edgecheck/server";
+import { verifier } from "@openclientcheck/server";
 const verify = verifier("https://check.example.com", "demo-web");
 export async function protectedHandler(request) {
   try {
@@ -137,7 +184,7 @@ export async function protectedHandler(request) {
 
 The verifier fetches /.well-known/jwks.json on first use and caches the keys.
 POST /exchange validates the Turnstile response via Siteverify, hostname and
-action=edgecheck. The Worker signs an ES256 JWT with a default 600-second lifetime.
+action=openclientcheck. The Worker signs an ES256 JWT with a default 600-second lifetime.
 GET /config exposes only the public site key and app ID.
 
 ## Security boundaries
@@ -150,7 +197,7 @@ GET /config exposes only the public site key and app ID.
 - The exchange limiter defaults to 30 requests per IP per app per minute per Cloudflare location.
   Tune it before events with shared Wi-Fi. Apply independent API rate limits.
 - No native attestation, persistent sessions, cross-tab coordination or native SDKs.
-  EdgeCheck JWTs are not Firebase-issued tokens. Turnstile remains a hosted dependency.
+  OpenClientCheck JWTs are not Firebase-issued tokens. Turnstile remains a hosted dependency.
 - Tests mock Siteverify. Review and load-test before production use.
 
 [Turnstile validation](https://developers.cloudflare.com/turnstile/get-started/server-side-validation/) ·
@@ -171,8 +218,8 @@ Worker's config. Use a fixed route number (1–99) per handler. Reserve 1 for
 the demo. Never derive these numbers from a URL or identity.
 
 ```js
-import { apiCheck } from "@edgecheck/server";
-import { verifier } from "@edgecheck/server";
+import { apiCheck } from "@openclientcheck/server";
+import { verifier } from "@openclientcheck/server";
 const verify = verifier("https://check.example.com", "demo-web");
 export default {
   async fetch(request, env) {
@@ -212,7 +259,97 @@ server uses synthetic data and in-memory preferences. Keep it on localhost.
 Use `npm run admin:build` to compile the production UI. The admin Worker
 is independent from the public issuer and the CLI report still works.
 
-### Deploy privately
+### Guided admin installation
+
+The public Deploy to Cloudflare flow installs the issuer only. Cloudflare
+deploy buttons do not deploy multiple Workers together. Install the independent
+Admin from the **deployment repository created by Cloudflare** (not the
+unprovisioned upstream template), after the issuer has been deployed:
+
+```sh
+npm ci
+npx wrangler login
+npm run admin:setup
+```
+
+The plan reads the actual issuer's configured D1 binding and derives a distinct
+Admin Worker name and workers.dev origin. It writes an ignored
+`wrangler.admin.<admin-worker-name>.local.json` file, with no cloud writes.
+Review the Worker name, origin and database; check that the name is unused in
+your account. To deploy:
+
+```sh
+npm run admin:setup -- --apply
+```
+
+The command verifies the registry installation marker with a read-only D1
+query, builds the UI and deploys the separate Worker. It never creates another
+database or applies migrations. Until Access verifier settings are configured,
+every request to the admin is denied, including static assets. No signing
+key, Turnstile secret, key-management service or analytics token is copied.
+
+Use `--issuer-config PATH` to target an explicitly selected managed
+configuration (for example the isolated staging config), `--name NAME` for a
+different unused Admin Worker name, and `--account-id ID` to pin the account
+when it is not already specified. For an Admin custom domain, use the same
+options during plan and application:
+
+```sh
+npm run admin:setup -- --domain check-admin.example.com
+npm run admin:setup -- --domain check-admin.example.com --apply
+```
+
+If the public issuer itself uses a custom domain and you prefer a workers.dev
+Admin, specify `--subdomain YOUR_ACCOUNT_SUBDOMAIN` instead. Preview URLs stay
+disabled. Reject aliases and keep a separate Admin origin from the issuer and
+the protected frontend application.
+
+### Enable Access and obtain verifier settings
+
+In the dashboard, select the **Admin Worker only** → Access → Worker Access,
+enable protection for all traffic, and allow only trusted administrators.
+Never enable account-wide Access for this installation or protect the public
+issuer. If you use a custom domain, ensure it is attached and reachable.
+
+Then copy the generated config filename printed by the setup command and run
+(the example assumes the default installer Worker name):
+
+```sh
+npm run admin:access -- --config wrangler.admin.openclientcheck-admin.local.json
+npm run admin:access -- --config wrangler.admin.openclientcheck-admin.local.json --apply
+```
+
+The first command only verifies the signed Cloudflare Access metadata returned
+by the exact Admin origin. The second saves the verified team domain and
+application AUD in the local config and deploys the Admin. No Access API token
+or identity cookie is required. The procedure follows the signed metadata
+discovery used by [cloudflared](https://github.com/cloudflare/cloudflared/blob/master/token/token.go):
+requests do not follow redirects, and the metadata signature, issuer domain,
+hostname, time and audience are checked before persisting anything.
+
+If metadata is unavailable (for example propagation is still pending), retry
+after enabling Access. Alternatively use the team domain and Application AUD
+shown in Zero Trust:
+
+```sh
+npm run admin:access -- --config wrangler.admin.openclientcheck-admin.local.json \
+  --access-issuer https://YOUR-TEAM.cloudflareaccess.com \
+  --access-aud YOUR_APPLICATION_AUD --apply
+```
+
+A changed Access application requires deliberate `--replace` after reviewing
+the new policy. Failed discovery never overwrites verifier settings. The
+Worker continues validating Access JWTs before serving UI or APIs (Static
+Assets do not expose `ctx.access` to the user Worker). Confirm an anonymous
+request is denied and that only an allowed account can sign in. Refer to
+[Cloudflare Access for Workers](https://developers.cloudflare.com/workers/configuration/cloudflare-access/).
+
+The generated config remains local and installation-specific. Re-running
+setup with the same binding preserves verified Access settings. The special
+`--dry-run` option builds and checks the deployment locally without publishing
+or applying a migration. Keep a secure backup of your deployment configuration.
+
+### Deploy privately (manual configuration)
 
 1. Create a Cloudflare Access self-hosted application covering the entire admin
    hostname, with an allow policy limited to administrators. Configure an
@@ -224,10 +361,11 @@ is independent from the public issuer and the CLI report still works.
    ACCESS_AUD (the Access application's audience tag) and CF_ACCOUNT_ID.
    The Worker verifies Access JWTs before serving assets or APIs. Every admitted
    user can change preferences when the optional KV binding is present.
-3. Run `npm run admin:deploy` and set the dedicated account-scoped Analytics
-   Read secret via `npx wrangler secret put CF_ANALYTICS_TOKEN -c wrangler.admin.json`.
+3. Run `npm run admin:deploy`. Only when opting into Analytics, set the dedicated
+   account-scoped Analytics Read secret via
+   `npx wrangler secret put CF_ANALYTICS_TOKEN -c wrangler.admin.json`.
    Never add this credential to Vite, the issuer or a tracked config.
-   Use one edgecheck_events dataset per installation. If renamed, change
+   Use one openclientcheck_events dataset per installation. If renamed, change
    the static dataset in admin-worker.js and report.js together.
 4. Confirm anonymous access is denied and the permitted admin sees real data.
    The dashboard groups sampled results over 1 hour, 24 hours or 7 days.
@@ -264,7 +402,7 @@ original single-app setup still works. For a manual upgrade of an existing
 single-app issuer:
 
 1. Create a dedicated D1 database. Add the same top-level
-   `"d1_databases":[{"binding":"DB","database_name":"edgecheck","database_id":"YOUR_ID"}]`
+   `"d1_databases":[{"binding":"DB","database_name":"openclientcheck","database_id":"YOUR_ID"}]`
    to the issuer config you use and wrangler.admin.json.
    Run `npx wrangler d1 migrations apply DB --remote -c wrangler.admin.json`.
 2. Deploy the Access-protected admin first. Only grant access to trusted
@@ -280,14 +418,14 @@ single-app issuer:
    API backends must pin the intended audience independently of client input.
    The dashboard can filter newly recorded events by app. Disabling an app stops new issuance,
    not offline verification of already issued tokens.
-4. Optionally set isTokenAutoRefreshEnabled to true on createAppCheck.
+4. Optionally set isTokenAutoRefreshEnabled to true on createClientCheck.
    After the first getToken the SDK refreshes halfway through the lifetime.
    Call stop() on teardown. A failed background attempt retries on demand.
 
 ### Debug builds only
 
 Enable debug on a development app and issue a one-hour secret in the console.
-Pass debugToken to createAppCheck from a secure test harness. Never commit it,
+Pass debugToken to createClientCheck from a secure test harness. Never commit it,
 log it or ship it in public builds. Only the digest is stored. Use
 `verifier(issuer,appId,undefined,{debugOnly:true})` in a dedicated test
 backend. Normal verifiers reject debug JWTs and vice versa.
@@ -334,7 +472,7 @@ A browser integrates a proof callback, while the backend pins the provider:
 
 ```js
 // Browser
-const client = createAppCheck({
+const client = createClientCheck({
   issuer,
   appId,
   provider: "custom",
@@ -356,7 +494,7 @@ fallback to another production provider.
 
 The browser demo covers Turnstile only. Custom deployments must supply their
 own proof service and browser adapter. The service receives no cookies or
-debug secrets from EdgeCheck. Review its data handling separately. Use a
+debug secrets from OpenClientCheck. Review its data handling separately. Use a
 new app ID for a migration that requires simultaneous support for different
 proof types. The built-in /protected endpoint is a demonstration, not a
 replacement for pinning your own backend's issuer, app ID and provider.
@@ -477,7 +615,7 @@ the guard once for the pinned route and environment. Run it after independent
 user authorization and before the costly side effect.
 
 ```js
-import { appGuard } from "@edgecheck/server";
+import { appGuard } from "@openclientcheck/server";
 
 const check = appGuard(env, {
   issuer: "https://check.example.com",

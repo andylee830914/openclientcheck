@@ -31,13 +31,15 @@ export async function handle(req, e, auth = authenticate) {
       status,
       headers: { "Cache-Control": "private, no-store" },
     });
+  const url = new URL(req.url);
+  if (e.ADMIN_ORIGIN && url.origin !== e.ADMIN_ORIGIN)
+    return reply({ error: "access" }, 403);
   let identity;
   try {
     identity = await auth(req, e);
   } catch {
     return reply({ error: "access" }, 403);
   }
-  const url = new URL(req.url);
   try {
     if (url.pathname === "/api/keys") {
       if (!e.KEY_ADMIN) return reply({ available: false });
@@ -146,7 +148,7 @@ export async function handle(req, e, auth = authenticate) {
         redirect: "error",
         signal: AbortSignal.timeout(12000),
         headers: { Authorization: "Bearer " + e.CF_ANALYTICS_TOKEN },
-        body: `SELECT intDiv(toUInt32(timestamp)-${start},${step}) AS bucket,blob1,blob2,blob3,blob4,SUM(_sample_interval) AS events FROM edgecheck_events WHERE timestamp >= toDateTime(${start}) AND timestamp < toDateTime(${end})${clause} GROUP BY bucket,blob1,blob2,blob3,blob4 FORMAT JSON`,
+        body: `SELECT intDiv(toUInt32(timestamp)-${start},${step}) AS bucket,blob1,blob2,blob3,blob4,SUM(_sample_interval) AS events FROM openclientcheck_events WHERE timestamp >= toDateTime(${start}) AND timestamp < toDateTime(${end})${clause} GROUP BY bucket,blob1,blob2,blob3,blob4 FORMAT JSON`,
       },
     );
     if (!r.ok) throw Error();

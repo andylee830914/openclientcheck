@@ -1,4 +1,4 @@
-# EdgeCheck
+# OpenClientCheck
 
 **Verify clients without identifying users.**
 
@@ -28,33 +28,37 @@ Open **http://localhost:8787**. Try the API with and without a token. Local deve
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https%3A%2F%2Fgithub.com%2Fandylee830914%2Fedgecheck)
 
-The button installs the managed issuer, provisions D1, applies migrations, and
-enrolls the first app. Prepare a Turnstile widget and a signing key first.
-For a database-free installation or the optional private admin console, see
-[Deployment and operations](docs/deployment.md#deploy-to-cloudflare-with-the-button).
+The button installs the public managed issuer, provisions D1, applies migrations,
+and enrolls the first app. Prepare a Turnstile widget and a signing key first.
+
+For the optional private admin console, clone your deployment repository and run
+`npm run admin:setup`. It plans a separate Worker using the same D1 registry;
+review the plan before applying it. See
+[Deployment and operations](docs/deployment.md#guided-admin-installation) for
+Access, custom domains, and database-free installations.
 
 ## Integrate
 
 These packages are local npm workspaces; they are **not yet published to npm**. Build local tarballs with `npm pack --workspaces` to try them in another project.
 
-| Package               | Purpose                    |
-| --------------------- | -------------------------- |
-| `@edgecheck/web`      | Standalone browser SDK     |
-| `@edgecheck/firebase` | Firebase App Check adapter |
-| `@edgecheck/server`   | Backend verification       |
-| `@edgecheck/hono`     | Hono middleware            |
+| Package                     | Purpose                    |
+| --------------------------- | -------------------------- |
+| `@openclientcheck/web`      | Standalone browser SDK     |
+| `@openclientcheck/firebase` | Firebase App Check adapter |
+| `@openclientcheck/server`   | Backend verification       |
+| `@openclientcheck/hono`     | Hono middleware            |
 
 ### Firebase App Check
 
-Use the official SDK with a dedicated Firebase app instance for EdgeCheck-protected APIs.
+Use the official SDK with a dedicated Firebase app instance for OpenClientCheck-protected APIs.
 
 ```js
 import { initializeApp } from "firebase/app";
 import { initializeAppCheck, getToken } from "firebase/app-check";
-import { EdgeCheckProvider } from "@edgecheck/firebase";
+import { OpenClientCheckProvider } from "@openclientcheck/firebase";
 
-const app = initializeApp(firebaseConfig, "edgecheck-viewer");
-const provider = new EdgeCheckProvider({
+const app = initializeApp(firebaseConfig, "openclientcheck-viewer");
+const provider = new OpenClientCheckProvider({
   issuer: "https://check.example.com",
   appId: "viewer",
 });
@@ -66,14 +70,14 @@ const { token } = await getToken(appCheck);
 await fetch("/api/data", { headers: { "X-App-Check": token } });
 ```
 
-EdgeCheck JWTs are not Firebase-issued tokens and cannot authorize Firebase services. See [SDK integration](docs/sdk.md) for migration and limited-use tokens.
+OpenClientCheck JWTs are not Firebase-issued tokens and cannot authorize Firebase services. See [SDK integration](docs/sdk.md) for migration and limited-use tokens.
 
 ### Without Firebase
 
 ```js
-import { createAppCheck } from "@edgecheck/web";
+import { createClientCheck } from "@openclientcheck/web";
 
-const client = createAppCheck({
+const client = createClientCheck({
   issuer: "https://check.example.com",
   appId: "viewer",
 });
@@ -84,7 +88,7 @@ await fetch("/api/data", { headers: { "X-App-Check": token } });
 ### Verify on your backend
 
 ```js
-import { createRequestVerifier } from "@edgecheck/server";
+import { createRequestVerifier } from "@openclientcheck/server";
 
 const verify = createRequestVerifier({
   issuer: "https://check.example.com",
