@@ -9,6 +9,7 @@ import {
   mkdtempSync,
   rmSync,
   statSync,
+  realpathSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -98,9 +99,18 @@ async function fixture(t, mode) {
     const db = new DatabaseSync(":memory:");
     t.after(() => db.close());
     db.exec(readFileSync("deploy/migrations/registry/0001_apps.sql", "utf8"));
-    db.exec(readFileSync("deploy/migrations/registry/0002_policies.sql", "utf8"));
-    db.exec(readFileSync("deploy/migrations/registry/0003_installation.sql", "utf8"));
-    db.exec(readFileSync("deploy/migrations/registry/0004_traffic_profiles.sql", "utf8"));
+    db.exec(
+      readFileSync("deploy/migrations/registry/0002_policies.sql", "utf8"),
+    );
+    db.exec(
+      readFileSync("deploy/migrations/registry/0003_installation.sql", "utf8"),
+    );
+    db.exec(
+      readFileSync(
+        "deploy/migrations/registry/0004_traffic_profiles.sql",
+        "utf8",
+      ),
+    );
     db.exec(p.seedSql);
     env.DB = {
       prepare(sql) {
@@ -314,7 +324,9 @@ test("admin displays unconfigured analytics without making an external query", a
 });
 
 test("staging secret preparation refuses wrong-host widgets and never overwrites keys", (t) => {
-  const root = mkdtempSync(join(tmpdir(), "openclientcheck-staging-"));
+  const root = realpathSync(
+    mkdtempSync(join(tmpdir(), "openclientcheck-staging-")),
+  );
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const dir = join(root, plan.dir);
   mkdirSync(dir, { recursive: true });

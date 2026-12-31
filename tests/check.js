@@ -79,6 +79,19 @@ for (const patch of [
     assert.equal((await exchange()).status, 403);
   });
 }
+test("provider redirects fail closed on older Workers without following credentials", async (t) => {
+  const fetch = t.mock.method(globalThis, "fetch", async (_url, init) => {
+    assert.equal(init.redirect, "manual");
+    return new Response(null, {
+      status: 302,
+      headers: { Location: "https://untrusted.example" },
+    });
+  });
+  const res = await exchange();
+  assert.equal(res.status, 503);
+  assert.equal((await res.json()).error, "provider");
+  assert.equal(fetch.mock.callCount(), 1);
+});
 test("reject missing token", async () =>
   assert.equal((await send("/protected")).status, 401));
 test("reject unknown origin", async () =>
