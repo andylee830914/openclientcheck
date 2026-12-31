@@ -12,6 +12,6 @@
     "skipLibCheck": false
   },
   "include": [
-    "test/sdk-types.ts"
+    "tests/sdk-types.ts"
   ]
 }
