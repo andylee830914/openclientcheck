@@ -1,6 +1,6 @@
 # Maintainer notes
 
-These files are not included in the public Nimbus site, search, sitemap or agent indexes. They are repository documentation, not production deployment secrets.
+These notes are visible to anyone with repository access, including public readers after publication. They are not included in the Nimbus site, search, sitemap or agent indexes. Keep deployment-specific details and secrets out of repository documentation.
 
 - [Local development and verification](development.md)
 - [Earlier preview upgrade](preview-upgrade.md)

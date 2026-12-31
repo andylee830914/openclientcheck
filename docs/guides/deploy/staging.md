@@ -6,7 +6,7 @@ slug: "deploy/staging"
 
 Use a dedicated staging installation before changing a live application's attestation
 provider. This fixture is not part of the production Worker assets. It contains no
-production Firebase project configuration, users, captions or secrets.
+production Firebase project configuration, user records, application data or secrets.
 
 ## Resources
 
