@@ -1,3 +1,4 @@
+import { allowLimits } from "./helpers/limit-fixture.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { generateKeyPair, exportJWK, createLocalJWKSet, SignJWT } from "jose";
@@ -15,7 +16,7 @@ const env = {
   SITE_KEY: "public",
   TURNSTILE_SECRET: "mock",
   SIGNING_KEY: JSON.stringify(await exportJWK(privateKey)),
-  LIMIT: { limit: async () => ({ success: true }) },
+  ...allowLimits(),
 };
 const send = (path, init, e = env) =>
   worker.fetch(new Request(issuer + path, init), e);
@@ -33,7 +34,11 @@ const exchange = (o = origin, e = env) =>
     },
     e,
   );
-const valid = { success: true, hostname: "app.example", action: "openclientcheck" };
+const valid = {
+  success: true,
+  hostname: "app.example",
+  action: "openclientcheck",
+};
 const mock = (t, data) =>
   t.mock.method(globalThis, "fetch", async () => Response.json(data));
 const jwks = await (await send("/.well-known/jwks.json")).json();
@@ -83,7 +88,7 @@ test("rate limit", async () =>
     (
       await exchange(origin, {
         ...env,
-        LIMIT: { limit: async () => ({ success: false }) },
+        LIMIT_STANDARD_IP: { limit: async () => ({ success: false }) },
       })
     ).status,
     429,
@@ -104,7 +109,7 @@ test("SDK coalesces, caches and refreshes", async (t) => {
   assert.equal(await client.getToken(), "proof");
   assert.equal(f.mock.callCount(), 1);
   const now = Date.now();
-  t.mock.method(Date, "now", () => now + 550000);
+  t.mock.method(Date, "now", () => now + 590000);
   await client.getToken();
   assert.equal(f.mock.callCount(), 2);
 });

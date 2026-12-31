@@ -1,3 +1,4 @@
+import { allowLimits } from "./helpers/limit-fixture.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
@@ -32,7 +33,7 @@ function setup() {
     TURNSTILE_SECRET: "private",
     SITE_KEY: "public",
     ORIGINS: "https://web.example",
-    LIMIT: { limit: async () => ({ success: true }) },
+    ...allowLimits(),
   };
   const jwks = async () =>
     await (

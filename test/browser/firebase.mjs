@@ -1,3 +1,4 @@
+import { allowLimits } from "../helpers/limit-fixture.js";
 import { chromium } from "playwright";
 import { createServer } from "vite";
 import { generateKeyPair, exportJWK, createLocalJWKSet } from "jose";
@@ -12,6 +13,8 @@ const origin = "http://127.0.0.1:5199",
 const db = new DatabaseSync(":memory:");
 db.exec(readFileSync("migrations/0001_apps.sql", "utf8"));
 db.exec(readFileSync("migrations/0002_policies.sql", "utf8"));
+db.exec(readFileSync("migrations/0003_installation.sql", "utf8"));
+db.exec(readFileSync("migrations/0004_traffic_profiles.sql", "utf8"));
 db.prepare("INSERT INTO apps(id,origins,enabled,debug) VALUES(?,?,1,0)").run(
   appId,
   origin,
@@ -44,7 +47,7 @@ const env = {
       (await generateKeyPair("ES256", { extractable: true })).privateKey,
     ),
   ),
-  LIMIT: { limit: async () => ({ success: true }) },
+  ...allowLimits(),
 };
 const originalFetch = globalThis.fetch;
 globalThis.fetch = async (url, opts) =>

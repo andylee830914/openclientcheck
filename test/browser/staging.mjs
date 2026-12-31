@@ -1,3 +1,4 @@
+import { allowLimits } from "../helpers/limit-fixture.js";
 // Local, offline browser compatibility check. Every request is intercepted;
 // the issuer and verifier are real code, while Turnstile and D1 are fixtures.
 import assert from "node:assert/strict";
@@ -39,6 +40,7 @@ try {
     db.exec(readFileSync("migrations/0001_apps.sql", "utf8"));
     db.exec(readFileSync("migrations/0002_policies.sql", "utf8"));
     db.exec(readFileSync("migrations/0003_installation.sql", "utf8"));
+    db.exec(readFileSync("migrations/0004_traffic_profiles.sql", "utf8"));
     if (p.seedSql) db.exec(p.seedSql);
     const env = {
       ...p.config.vars,
@@ -49,7 +51,7 @@ try {
       ),
       TURNSTILE_SECRET: "mock-private",
       SITE_KEY: "mock-public",
-      LIMIT: { limit: async () => ({ success: true }) },
+      ...allowLimits(),
       LIMIT_STAGING: { limit: async () => ({ success: true }) },
       ASSETS: {
         fetch: async (request) => {

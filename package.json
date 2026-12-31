@@ -27,7 +27,9 @@
     "build": "npm run sdk:check",
     "deploy:simple": "node scripts/deploy.js -c wrangler.simple.json",
     "admin:setup": "node scripts/admin-install.js setup",
-    "admin:access": "node scripts/admin-install.js access"
+    "admin:access": "node scripts/admin-install.js access",
+    "admin:test:browser": "node test/browser/admin-traffic.mjs",
+    "overlay:test:browser": "node test/browser/verification-overlay.mjs"
   },
   "dependencies": {
     "@cloudflare/kumo": "^2.22.0",

@@ -3,6 +3,8 @@ export interface ExchangeOptions {
   appId: string;
   siteKey?: string;
   container?: HTMLElement | string;
+  /** Defaults to interaction-only; always/execute require an explicit container. */
+  appearance?: "interaction-only" | "always" | "execute";
   challenge?: () => Promise<string>;
   provider?: "turnstile" | "custom";
   debugToken?: string;
@@ -18,6 +20,7 @@ export interface ProofToken {
 export interface ProofExchange {
   getToken(): Promise<ProofToken>;
   getLimitedUseToken(action: string): Promise<ProofToken>;
+  stop(): void;
 }
 export interface ClientCheckClient {
   getToken(force?: boolean): Promise<string>;
@@ -38,3 +41,9 @@ export function getLimitedUseToken(
   client: ClientCheckClient,
   action: string,
 ): Promise<string>;
+
+export class ClientCheckRetryError extends Error {
+  constructor(status: number, retryAfterMs: number);
+  readonly status: number;
+  readonly retryAfterMs: number;
+}

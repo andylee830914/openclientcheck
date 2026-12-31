@@ -13,7 +13,6 @@ const app = initializeApp(
 const provider = new OpenClientCheckProvider({
   issuer: location.origin,
   appId: "staging-viewer",
-  container: "#widget",
 });
 const appCheck = initializeAppCheck(app, {
   provider,
