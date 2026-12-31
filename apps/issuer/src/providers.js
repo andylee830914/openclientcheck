@@ -15,7 +15,8 @@ const turnstile = {
       "https://challenges.cloudflare.com/turnstile/v0/siteverify",
       {
         method: "POST",
-        redirect: "error",
+        // Reject non-2xx responses without following redirects on older Workers.
+        redirect: "manual",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ secret: e.TURNSTILE_SECRET, response }),
         signal: AbortSignal.timeout(6000),
@@ -41,7 +42,8 @@ const custom = {
       {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        redirect: "error",
+        // Reject non-2xx responses without following redirects on older Workers.
+        redirect: "manual",
         body: JSON.stringify({ appId: e.APP_ID, origin, proof: response }),
         signal: AbortSignal.timeout(6000),
       },

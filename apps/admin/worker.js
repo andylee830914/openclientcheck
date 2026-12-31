@@ -102,7 +102,12 @@ export async function handle(req, e, auth = authenticate) {
     }
     if (req.method !== "GET") return reply({}, 405);
     if (url.pathname !== "/api/stats") {
-      const r = new Response(await e.UI.fetch(req));
+      const asset = await e.UI.fetch(req);
+      const r = new Response(asset.body, {
+        status: asset.status,
+        statusText: asset.statusText,
+        headers: asset.headers,
+      });
       r.headers.set("Cache-Control", "private, no-store");
       r.headers.set(
         "Content-Security-Policy",
@@ -145,7 +150,8 @@ export async function handle(req, e, auth = authenticate) {
         "/analytics_engine/sql",
       {
         method: "POST",
-        redirect: "error",
+        // Reject non-2xx responses without following redirects on older Workers.
+        redirect: "manual",
         signal: AbortSignal.timeout(12000),
         headers: { Authorization: "Bearer " + e.CF_ANALYTICS_TOKEN },
         body: `SELECT intDiv(toUInt32(timestamp)-${start},${step}) AS bucket,blob1,blob2,blob3,blob4,SUM(_sample_interval) AS events FROM openclientcheck_events WHERE timestamp >= toDateTime(${start}) AND timestamp < toDateTime(${end})${clause} GROUP BY bucket,blob1,blob2,blob3,blob4 FORMAT JSON`,

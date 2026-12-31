@@ -89,6 +89,8 @@ export function Apps({ initial, api }) {
           />
           <div>Attestation provider</div>
           <Tabs
+            className="w-fit max-w-full justify-self-start"
+            aria-label="Attestation provider"
             value={draft.provider}
             onValueChange={(provider) => edit({ ...draft, provider })}
             tabs={[
@@ -136,6 +138,8 @@ export function Apps({ initial, api }) {
           />
           <div>Regular API verification mode</div>
           <Tabs
+            className="w-fit max-w-full justify-self-start"
+            aria-label="Regular API verification mode"
             value={draft.mode}
             tabs={[
               { value: "enforce", label: "Enforce" },
