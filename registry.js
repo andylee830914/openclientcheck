@@ -49,7 +49,7 @@ export async function checkDebug(e, raw) {
     !e.DB ||
     !e.DEBUG ||
     typeof raw !== "string" ||
-    !/^ec_[\w-]{43}$/.test(raw)
+    !/^occ_[\w-]{43}$/.test(raw)
   )
     return false;
   return !!(await e.DB.prepare(
@@ -135,7 +135,7 @@ export async function manage(req, e, reply) {
   }
   if (op === "issue" && Number.isSafeInteger(revision)) {
     const secret =
-      "ec_" + base64url.encode(crypto.getRandomValues(new Uint8Array(32)));
+      "occ_" + base64url.encode(crypto.getRandomValues(new Uint8Array(32)));
     const expires = Date.now() + 3600000;
     const result = await db
       .prepare(

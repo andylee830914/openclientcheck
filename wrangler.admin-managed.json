@@ -1,5 +1,5 @@
 {
-  "name": "edgecheck-admin",
+  "name": "openclientcheck-admin",
   "main": "admin-worker.js",
   "compatibility_date": "2026-06-01",
   "workers_dev": false,
@@ -21,7 +21,7 @@
   "services": [
     {
       "binding": "KEY_ADMIN",
-      "service": "edgecheck",
+      "service": "openclientcheck",
       "entrypoint": "KeyAdmin"
     }
   ]

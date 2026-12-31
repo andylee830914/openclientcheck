@@ -1,5 +1,5 @@
 {
-  "name": "edgecheck",
+  "name": "openclientcheck",
   "private": true,
   "type": "module",
   "version": "0.7.0",

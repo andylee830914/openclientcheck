@@ -29,7 +29,7 @@ const turnstile = {
       e.TURNSTILE_SECRET === "1x0000000000000000000000000000000AA";
     if (!dummy && result.hostname !== new URL(origin).hostname)
       return "hostname";
-    if (!dummy && result.action !== "edgecheck") return "action";
+    if (!dummy && result.action !== "openclientcheck") return "action";
     return true;
   },
 };

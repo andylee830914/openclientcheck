@@ -1,16 +1,16 @@
 import { initializeApp } from "firebase/app";
 import { initializeAppCheck, getToken } from "firebase/app-check";
 import {
-  EdgeCheckProvider,
-  getEdgeCheckLimitedUseToken,
-} from "@edgecheck/firebase";
+  OpenClientCheckProvider,
+  getOpenClientCheckLimitedUseToken,
+} from "@openclientcheck/firebase";
 
 // The dedicated name prevents any reuse of an existing Firebase App Check cache.
 const app = initializeApp(
-  { appId: "1:123:web:edgecheck-staging", apiKey: "staging-fixture-key" },
-  "edgecheck-staging-" + location.hostname,
+  { appId: "1:123:web:openclientcheck-staging", apiKey: "staging-fixture-key" },
+  "openclientcheck-staging-" + location.hostname,
 );
-const provider = new EdgeCheckProvider({
+const provider = new OpenClientCheckProvider({
   issuer: location.origin,
   appId: "staging-viewer",
   container: "#widget",
@@ -73,7 +73,7 @@ action("refresh", async () => {
   return "New proof: yes\n" + (await regular(false));
 });
 action("limited", async () => {
-  const { token } = await getEdgeCheckLimitedUseToken(
+  const { token } = await getOpenClientCheckLimitedUseToken(
     provider,
     "staging.replay",
   );
