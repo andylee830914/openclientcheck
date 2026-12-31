@@ -1,6 +1,7 @@
 ---
 title: "Troubleshooting"
 description: "Resolve common verification, deployment and configuration issues."
+slug: "troubleshooting"
 ---
 
 ## The browser returns 403
@@ -13,7 +14,7 @@ Check that the request contains the configured header, issuer, app audience and 
 
 ## Too many requests
 
-429 is a rate limit, not an automatic ban. Wait for the reported Retry-After interval and SDK cooldown; do not start another Turnstile challenge immediately. Review the application profile, shared-IP traffic, and outer issuer limits before raising them. See [traffic profiles](/deploy/traffic/).
+429 is a rate limit, not an automatic ban. Wait for the reported Retry-After interval and SDK cooldown; do not start another Turnstile challenge immediately. Review the application profile, shared-IP traffic, and outer issuer limits before raising them. See [traffic profiles](../guides/deploy/traffic.md).
 
 ## Admin returns 401 or 403
 
@@ -21,8 +22,8 @@ Verify that Cloudflare Access is enabled for all paths on the independent Admin 
 
 ## Deploy fails
 
-Confirm the selected Worker name matches the config and the chosen Cloudflare account is correct. Managed installs must bind a dedicated D1 registry and apply pending native migrations; existing installations must keep their signing key, database and app configuration. Inspect a dry run before deployment. See [managed deployment](/deploy/managed/) and [staging](/deploy/staging/).
+Confirm the selected Worker name matches the config and the chosen Cloudflare account is correct. Managed installs must bind a dedicated D1 registry and apply pending native migrations; existing installations must keep their signing key, database and app configuration. Inspect a dry run before deployment. See [managed deployment](../guides/deploy/managed.md) and [staging](../guides/deploy/staging.md).
 
 ## Report an issue
 
-Use the [source repository](https://github.com/andylee830914/openclientcheck) to report project issues. For vulnerabilities, follow the [security reporting guidance](/security/) without posting credentials, proofs or private exploit details.
+Use the [source repository](https://github.com/andylee830914/openclientcheck) to report project issues. For vulnerabilities, follow the [security reporting guidance](security.md) without posting credentials, proofs or private exploit details.

@@ -34,7 +34,7 @@ and enrolls the first app. Prepare a Turnstile widget and a signing key first.
 For the optional private admin console, clone your deployment repository and run
 `npm run admin:setup`. It plans a separate Worker using the same D1 registry;
 review the plan before applying it. See
-[Deployment and operations](docs/deployment.md#guided-admin-installation) for
+[Admin installation](docs/guides/deploy/admin.md#guided-installation) for
 Access, custom domains, and database-free installations.
 
 ## Integrate
@@ -70,7 +70,7 @@ const { token } = await getToken(appCheck);
 await fetch("/api/data", { headers: { "X-App-Check": token } });
 ```
 
-OpenClientCheck JWTs are not Firebase-issued tokens and cannot authorize Firebase services. See [SDK integration](docs/sdk.md) for migration and limited-use tokens.
+OpenClientCheck JWTs are not Firebase-issued tokens and cannot authorize Firebase services. See [Firebase integration](docs/guides/sdk/firebase.md) and [limited-use tokens](docs/guides/sdk/limited-use.md).
 
 ### Without Firebase
 
@@ -109,12 +109,10 @@ export async function handler(request) {
 
 The [Nimbus documentation site](apps/docs/README.md) provides an independently deployable user guide, with searchable static pages and Markdown for agents.
 
-- [Deployment and operations](docs/deployment.md)
-- [Isolated staging validation](docs/staging.md)
-- [SDK integration](docs/sdk.md)
-- [Privacy and deployment responsibilities](PRIVACY.md)
-- [Agent access proposal](docs/agent-access.md) (research only)
-- [Release notes](docs/releases/)
+- [User guides and reference](docs/README.md)
+- [Deployment](docs/guides/deploy/managed.md) and [isolated staging](docs/guides/deploy/staging.md)
+- [Privacy](docs/reference/privacy.md) and [security](SECURITY.md)
+- [Maintainer notes and release history](docs/maintainers/README.md)
 
 A valid proof is not user authentication, proof of code integrity, or resource authorization. Reusable tokens can be replayed before expiry; use independent authorization and abuse limits. Cloudflare still processes network and browser signals. Review the privacy documentation before deploying.
 
@@ -122,12 +120,12 @@ A valid proof is not user authentication, proof of code integrity, or resource a
 
 - `apps/issuer/`: public verification Worker and demo assets.
 - `apps/admin/`: independent Access-protected Worker and admin UI.
-- `apps/docs/`: static Nimbus documentation website.
+- `apps/docs/`: static Nimbus documentation website (presentation only).
 - `packages/`: installable SDK workspaces.
 - `deploy/`: manual deployment templates and D1 migrations.
 - `scripts/`: setup, deployment and maintenance commands.
 - `examples/`: isolated compatibility fixture.
-- `tests/`: automated and browser tests; `docs/`: integration and operations guides.
+- `tests/`: automated and browser tests; `docs/`: canonical Markdown guides, reference, and maintainer notes.
 
 The root `wrangler.json` is the Deploy to Cloudflare entry point.
 

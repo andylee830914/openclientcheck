@@ -1,4 +1,8 @@
-# Cost protection and traffic profiles
+---
+title: "Traffic and cost protection"
+description: "Choose rate-limit profiles and understand Cloudflare usage."
+slug: "deploy/traffic"
+---
 
 OpenClientCheck is designed for both Workers Free and Paid without requiring
 Durable Objects, KV, a paid WAF plan, or per-request database counters.

@@ -1,6 +1,7 @@
 ---
 title: "Quickstart"
 description: "Run OpenClientCheck locally and verify your first proof."
+slug: "quickstart"
 ---
 
 You need Node.js 24, npm, Git and access to the source repository.
@@ -19,7 +20,7 @@ Open [http://localhost:8787](http://localhost:8787) exactly. Select **Call witho
 
 The development setup uses Cloudflare's test Turnstile keys. The real Turnstile script still needs network access. Do not expose the local server publicly or use these keys in production.
 
-The setup command creates `deploy/.dev.vars` with a local signing key and refuses to overwrite it. Keep the file private.
+The setup command creates `deploy/.dev.vars` with a local signing key and refuses to overwrite it. Keep the file private. If you previously generated a root `.dev.vars`, move it to `deploy/.dev.vars` instead of regenerating your key.
 
 ## Install preview SDKs
 
@@ -30,7 +31,7 @@ npm run pack:check
 npm pack --workspaces
 ```
 
-<Render file="preview" />
+The SDK packages are developer previews and are not published to npm. Install matching tarballs from the source checkout.
 
 Install the generated tarballs together when their dependencies refer to each other. Use matching issuer and verifier versions.
 
@@ -43,4 +44,4 @@ Install the generated tarballs together when their dependencies refer to each ot
 
 ## Next steps
 
-[Deploy a managed issuer](/deploy/managed/) or try a [database-free issuer](/deploy/simple/). Follow the [browser SDK](/sdk/web/) and [server verification](/sdk/server/) guides to protect a real API.
+[Deploy a managed issuer](deploy/managed.md) or try a [database-free issuer](deploy/simple.md). Follow the [browser SDK](sdk/web.md) and [server verification](sdk/server.md) guides to protect a real API.
