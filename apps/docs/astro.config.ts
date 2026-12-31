@@ -6,9 +6,13 @@ import nimbus, {
 import { tableScroll } from "@cloudflare/nimbus-docs/markdown";
 import { isPublicSource, publicDirectories, syncDocs } from "./scripts/sync-docs.mjs";
 
+const siteUrl = new URL(process.env.DOCS_SITE_URL || "http://localhost:4321");
+const base = siteUrl.pathname.replace(/\/+$/, "") || "/";
+
 const nimbusConfig = defineNimbusConfig({
-  // Cloudflare Builds sets the deployed origin; local previews use localhost.
-  site: process.env.DOCS_SITE_URL || "http://localhost:4321",
+  site: siteUrl.origin,
+  // A project Pages site does not own the github.io domain root.
+  ...(base !== "/" ? { agents: { discovery: false } } : {}),
   title: "OpenClientCheck",
   description: "Self-hosted client verification for public APIs.",
   locale: "en",
@@ -27,8 +31,9 @@ const nimbusConfig = defineNimbusConfig({
 });
 
 export default defineConfig({
-  // nimbus:adapter
   output: "static",
+  base,
+  trailingSlash: "always",
   // Tailwind v4 via its Vite plugin (the integration Astro recommends for
   // Tailwind v4 — replaces the PostCSS plugin, which doesn't build under
   // Astro 7's Vite 8 bundler).
