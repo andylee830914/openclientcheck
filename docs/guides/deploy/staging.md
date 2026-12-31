@@ -18,7 +18,7 @@ Use a unique label for each test installation (for example, `qa20270101`).
 - `openclientcheck-stg-<label>-managed`: separate Worker and dedicated D1
   `openclientcheck-stg-<label>-db`.
 - One dedicated Turnstile widget per Worker, restricted to that exact staging hostname.
-- Optional separately named admin Worker, protected by Cloudflare Access before deployment.
+- Optional separately named Admin Worker, deployed fail-closed and protected by Worker Access before use.
 
 No existing domains, routes, widgets, signing keys, databases or Worker settings
 should be modified. For a previously generated local stage configuration, see
@@ -82,7 +82,9 @@ npm run staging:smoke -- https://openclientcheck-stg-qa20270101-simple.YOUR_WORK
 
 The check accepts only dedicated staging workers.dev origins. It verifies public
 JWKS, safe configuration, enforcement of missing proofs, wrong origins and an
-invalid challenge. It does not generate load or test unrelated services.
+invalid challenge. It does not generate load or test unrelated services. A new
+Worker or updated assets can return transient 404s while deployment propagates;
+wait briefly, retry the smoke command and investigate persistent errors.
 
 Open the same origin's `/compat.html`. The actual Firebase SDK uses
 OpenClientCheckProvider and sends the familiar `X-Firebase-AppCheck` header to a
@@ -91,15 +93,31 @@ managed mode exercise limited-use replay. A real Turnstile proof must be obtaine
 in the browser; mock proofs do not count as a successful cloud test. Only
 outcomes are displayed, not token strings.
 
-For managed admin testing, first configure a Cloudflare Access application for
-`https://openclientcheck-stg-<label>-admin.<subdomain>.workers.dev` with a restrictive
-allow policy. Include its exact issuer and audience when generating the managed
-plan using `--access-issuer https://TEAM.cloudflareaccess.com --access-aud AUDIENCE`.
-This writes a separately named admin config with the same dedicated DB. Verify
-Access on every path before deployment; unauthenticated requests must be denied.
-Analytics may remain unconfigured, and the console will show that status rather
-than an error. Use a separate dataset and a minimally scoped token if enabled.
-Review the [admin deployment guide](admin.md).
+For Managed Admin testing, use the guided installation after the issuer is deployed:
+
+```sh
+npm run admin:setup -- --issuer-config .openclientcheck-staging/qa20270101-managed/wrangler.json --name openclientcheck-stg-qa20270101-admin
+npm run admin:setup -- --issuer-config .openclientcheck-staging/qa20270101-managed/wrangler.json --name openclientcheck-stg-qa20270101-admin --apply
+```
+
+Confirm the same dedicated D1 binding. The new Admin denies all requests until
+Access verifier settings are configured. In the Cloudflare dashboard, select
+**only this Admin Worker** → Network security → Enable Access → All traffic.
+Choose a restrictive allow policy for trusted administrators. Then run:
+
+```sh
+npm run admin:access -- --config wrangler.admin.openclientcheck-stg-qa20270101-admin.local.json
+npm run admin:access -- --config wrangler.admin.openclientcheck-stg-qa20270101-admin.local.json --apply
+```
+
+Verify anonymous requests to the UI, API and assets are denied, an allowed
+administrator can sign in, a staging policy change persists, and disabling the
+app rejects fresh issuance. Restore the test policy after validation. Analytics
+may remain unconfigured. Review the [admin deployment guide](admin.md).
+
+As an alternative for an already-created Access application, generate the managed
+plan with `--access-issuer https://TEAM.cloudflareaccess.com --access-aud AUDIENCE`
+and use the resulting Admin configuration. Do not combine the two approaches.
 
 ## Local browser check
 
@@ -111,8 +129,11 @@ Turnstile plus local SQLite. It is not a substitute for the live cloud test.
 ## Production readiness checklist
 
 - Both independently deployed issuer modes pass real Turnstile and signed-token checks.
-- Managed replay protection rejects a second use; disabled-app and key-rotation
-  behavior are verified using only staging resources.
+- Managed replay protection rejects a second use; disabling the app blocks fresh
+  issuance. Verify the same public JWKS survives a regular staging redeployment.
+- If signing-key rotation is in scope, separately test the selected signing mode
+  with disposable resources using the [key rotation guide](keys.md). The regular
+  Managed registry does not enable the optional managed signing ring.
 - The Firebase migration fixture passes with real Turnstile; a separate test
   application can keep its existing header and getToken calls.
 - Admin access, origin allowlists, rate limits, debug credentials and recovery

@@ -15,6 +15,30 @@ test("admin UI and APIs reject unauthenticated access", async () => {
   ])
     assert.equal((await handle(request(path), {})).status, 403);
 });
+test("authorized Admin preserves asset body, status and MIME type", async () => {
+  for (const [path, body, status, mime] of [
+    ["/", "<html>Admin</html>", 200, "text/html"],
+    ["/assets/app.js", "export default 1;", 200, "text/javascript"],
+    ["/missing", "Not found", 404, "text/plain"],
+    ["/assets/app.css", null, 304, "text/css"],
+  ]) {
+    const e = {
+      UI: {
+        fetch: async () =>
+          new Response(body, { status, headers: { "Content-Type": mime } }),
+      },
+    };
+    const r = await handle(request(path), e, allow);
+    assert.equal(r.status, status);
+    assert.equal(r.headers.get("Content-Type"), mime);
+    assert.equal(r.headers.get("Cache-Control"), "private, no-store");
+    assert.match(
+      r.headers.get("Content-Security-Policy"),
+      /frame-ancestors 'none'/,
+    );
+    assert.equal(await r.text(), body ?? "");
+  }
+});
 test("Access checks issuer and audience", async () => {
   const { publicKey, privateKey } = await generateKeyPair("RS256");
   const e = {
