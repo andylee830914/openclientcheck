@@ -71,7 +71,6 @@
   <section>
     <code>GET &nbsp; /protected</code>
     <p id="mode"></p>
-    <div id="widget"></div>
     <button id="check">Verify &amp; call API</button
     ><button id="skip">Call without token</button>
     <pre id="out" aria-live="polite">Ready</pre>
@@ -89,23 +88,6 @@
   <p id="stats"></p>
   <script type="module">
     import { createClientCheck } from "./sdk.js";
-    let loading;
-    function loadWidget() {
-      if (!loading)
-        loading = new Promise((resolve, reject) => {
-          const script = document.createElement("script");
-          script.src =
-            "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
-          script.onload = resolve;
-          script.onerror = () => {
-            loading = null;
-            script.remove();
-            reject(Error("Turnstile unavailable"));
-          };
-          document.head.append(script);
-        });
-      return loading;
-    }
     const out = document.querySelector("#out");
     async function call(headers) {
       const r = await fetch("/protected" + location.search, { headers });
@@ -126,12 +108,11 @@
       document.querySelector("#stats").textContent = cfg.metrics
         ? "Security events are retained for three months in Cloudflare Analytics Engine."
         : "Optional security metrics are off.";
-      const client = createClientCheck({ ...cfg, container: "#widget" });
+      const client = createClientCheck(cfg);
       document.querySelector("#skip").onclick = () => call({});
       document.querySelector("#check").onclick = async () => {
         out.textContent = "Verifying…";
         try {
-          await loadWidget();
           await call({ "X-App-Check": await client.getToken() });
         } catch (e) {
           out.textContent = e.message;
