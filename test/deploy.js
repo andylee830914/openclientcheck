@@ -302,6 +302,6 @@ test("Deploy button provisions one dedicated DB and keeps admin and analytics di
   assert.match(pkg.scripts["deploy:simple"], /wrangler.simple.json/);
   assert.match(
     read("README.md"),
-    /deploy\.workers\.cloudflare\.com\/\?url=https%3A%2F%2Fgithub\.com%2Fandylee830914%2Fedgecheck/,
+    /deploy\.workers\.cloudflare\.com\/\?url=https%3A%2F%2Fgithub\.com%2Fandylee830914%2Fopenclientcheck/,
   );
 });
