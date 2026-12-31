@@ -1,4 +1,8 @@
-# Isolated Cloudflare staging
+---
+title: "Staging and validation"
+description: "Test the issuer, SDKs and Admin with isolated Cloudflare resources."
+slug: "deploy/staging"
+---
 
 Use a dedicated staging installation before changing a live application's attestation
 provider. This fixture is not part of the production Worker assets. It contains no
@@ -18,7 +22,7 @@ Use a unique label for each test installation (for example, `qa20270101`).
 
 No existing domains, routes, widgets, signing keys, databases or Worker settings
 should be modified. For a previously generated local stage configuration, see
-[updating its paths](deployment.md#updating-an-earlier-local-configuration). Do not use production resource IDs. Generated configuration and
+[updating its paths](#updating-an-earlier-local-configuration). Do not use production resource IDs. Generated configuration and
 secrets stay under the ignored `.openclientcheck-staging/` folder. Analytics and
 observability are off. The fixture has a coarse staging-only rate limit in addition
 to the issuer's per-app exchange limit; it is not a substitute for abuse testing.
@@ -95,7 +99,7 @@ This writes a separately named admin config with the same dedicated DB. Verify
 Access on every path before deployment; unauthenticated requests must be denied.
 Analytics may remain unconfigured, and the console will show that status rather
 than an error. Use a separate dataset and a minimally scoped token if enabled.
-Review the [private admin deployment guide](deployment.md#deploy-privately).
+Review the [admin deployment guide](admin.md).
 
 ## Local browser check
 
@@ -104,7 +108,7 @@ with Playwright first if needed). This exercises the staging assets in a real
 browser with all requests intercepted, actual Worker/SDK code and mocked
 Turnstile plus local SQLite. It is not a substitute for the live cloud test.
 
-## Public release gates
+## Production readiness checklist
 
 - Both independently deployed issuer modes pass real Turnstile and signed-token checks.
 - Managed replay protection rejects a second use; disabled-app and key-rotation
@@ -113,7 +117,39 @@ Turnstile plus local SQLite. It is not a substitute for the live cloud test.
   application can keep its existing header and getToken calls.
 - Admin access, origin allowlists, rate limits, debug credentials and recovery
   are reviewed. Traffic tests must be bounded and authorized.
-- Review the complete Git history for credentials/private content, verify dependency
-  licenses and audit vulnerabilities; no real customer or production data is used.
-- Verify privacy disclosures, retention, cleanup, and documentation. Keep source
-  private and npm packages unpublished until the release review is complete.
+- Verify dependency licenses and review security advisories. Use no real customer or production data in staging.
+- Verify privacy disclosures, retention, cleanup, and documentation before allowing real users.
+
+
+## Updating an earlier local configuration
+
+The repository layout changed before the first public release. The Worker names,
+bindings, HTTP routes, npm package exports and numbered migration files are unchanged.
+The root `wrangler.json` remains the managed install entry point. Review your
+local changes before pulling; keep backups of existing configuration and private
+keys. Do not provision a new database or re-enroll an app just to update paths.
+
+For manual configurations under `deploy/`, use the updated templates and copy
+your existing account, Worker, routes, variables and binding IDs into them. If
+you kept a custom configuration in the repository root, its paths are relative
+to that file instead.
+
+For older generated **root Admin** configurations, update only the following
+fields before running `admin:setup` or `admin:access` again:
+
+- `main`: `apps/admin/worker.js`
+- `assets.directory`: `./apps/admin/dist`
+- `d1_databases[0].migrations_dir`: `deploy/migrations/registry`
+
+For older generated **staging** configurations in
+`.openclientcheck-staging/<label>-<mode>/`, update only the affected paths:
+
+| Field | Issuer fixture | Optional Admin fixture |
+| --- | --- | --- |
+| `main` | `../../examples/staging/worker.js` | `../../apps/admin/worker.js` |
+| `assets.directory` | `../../examples/staging/dist` | `../../apps/admin/dist` |
+| `DB.migrations_dir` | `../../deploy/migrations/registry` | `../../deploy/migrations/registry` |
+
+Leave unrelated fields and secrets untouched. Run a Wrangler dry run before
+redeploying. Existing D1 migration tracking continues to use the original
+migration filenames.

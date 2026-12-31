@@ -3,11 +3,15 @@ on:
   pull_request:
     paths:
       - "apps/docs/**"
+      - "docs/guides/**"
+      - "docs/reference/**"
       - ".github/workflows/docs.yml"
   push:
     branches: [main]
     paths:
       - "apps/docs/**"
+      - "docs/guides/**"
+      - "docs/reference/**"
       - ".github/workflows/docs.yml"
 permissions:
   contents: read

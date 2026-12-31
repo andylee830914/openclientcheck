@@ -1,6 +1,7 @@
 ---
 title: "Browser SDK"
 description: "Acquire client proofs and integrate Turnstile without handling widget rendering yourself."
+slug: "sdk/web"
 ---
 
 ## Initialize the client
@@ -75,3 +76,8 @@ disable Firebase's own auto-refresh separately.
 Configure the actual Turnstile widget mode in Cloudflare. The SDK option `appearance` controls placement and visibility, not the widget's verification strategy. Managed mode with `interaction-only` is recommended for an unobtrusive challenge and human fallback. Invisible widgets have no manual-interaction UI.
 
 When using strict CSP, allow the required Turnstile script and frame origins according to [Cloudflare's CSP guidance](https://developers.cloudflare.com/turnstile/reference/content-security-policy/).
+
+
+## Use the browser asset without npm
+
+The same browser SDK is served as `/sdk.js` by the issuer. Copy `apps/issuer/public/sdk.js` into your application if a package manager is not available. The SDK discovers public configuration when needed, so loading the Turnstile script manually is optional. Do not load it twice or expose provider secrets.

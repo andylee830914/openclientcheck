@@ -1,6 +1,7 @@
 ---
 title: "Security model"
 description: "Use OpenClientCheck as one layer in your application's protection."
+slug: "security"
 ---
 
 OpenClientCheck provides application attestation, not user authentication or proof of
@@ -21,10 +22,13 @@ staging installations and bounded traffic, never production applications.
 Keep signing keys, provider secrets, API tokens and debug secrets out of Git,
 logs and client code. Validate origin and action against trusted configuration.
 Limited-use tokens require shared atomic D1 consumption. Key rotation must retain
-the documented overlap. Read the [deployment guide](/deploy/managed/) and
-[privacy considerations](/privacy/).
+the documented overlap. Read the [deployment guide](../guides/deploy/managed.md) and
+[privacy considerations](privacy.md).
 
 
 ## Rate limits and authorization
 
-App verification does not establish user identity, resource access or a strict global traffic budget. Enforce independent authentication where needed and set resource-specific limits on expensive operations. [Traffic and cost protection](/deploy/traffic/) covers rate-limit profiles and upstream Cloudflare controls.
+App verification does not establish user identity, resource access or a strict global traffic budget. Enforce independent authentication where needed and set resource-specific limits on expensive operations. [Traffic and cost protection](../guides/deploy/traffic.md) covers rate-limit profiles and upstream Cloudflare controls.
+
+
+Review [configuration and supported boundaries](configuration.md). Native device attestation, persistent anonymous sessions, and native mobile SDKs are not currently included.

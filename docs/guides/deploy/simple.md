@@ -1,6 +1,7 @@
 ---
 title: "Deploy without a database"
 description: "Run a single-app issuer without D1."
+slug: "deploy/simple"
 ---
 
 ## Configure and deploy
@@ -21,4 +22,4 @@ description: "Run a single-app issuer without D1."
 5. Test both buttons with a real browser on the configured demo origin before rollout.
    Check that a disallowed origin cannot exchange a challenge.
 
-Change the `RATE_PROFILE` variable to select a deployed traffic profile. [Traffic profiles](/deploy/traffic/) explains limits and cost boundaries.
+Change the `RATE_PROFILE` variable to select a deployed traffic profile. [Traffic profiles](traffic.md) explains limits and cost boundaries.

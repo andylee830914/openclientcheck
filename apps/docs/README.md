@@ -11,7 +11,7 @@ npm ci
 npm run dev
 ```
 
-Edit guides in `src/content/docs/`. Navigation is defined in `astro.config.ts`. The site includes local search, light and dark appearance, Markdown pages, and machine-readable documentation indexes. Run the first build before linting so Nimbus generates its local lint configuration.
+Edit the canonical plain Markdown in [`docs/guides/`](../../docs/guides) and [`docs/reference/`](../../docs/reference). Navigation is defined in `astro.config.ts`. The site prepares ignored `.generated-docs/` files, rewriting relative GitHub links to their website routes and letting Nimbus validate and render them. Never edit generated files. `docs/maintainers/` is not published. The site includes local search, light and dark appearance, Markdown pages, and machine-readable documentation indexes. Run the first build before linting so Nimbus generates its local lint configuration. In local dev, the site watches the canonical guides and reference. Use `npm run sync:docs` to regenerate the content on demand.
 
 ```sh
 npm run build
@@ -32,7 +32,7 @@ Connect the same OpenClientCheck repository to a **new** Worker named `openclien
 | Root directory | `apps/docs` |
 | Build command | `npm run build` |
 | Deploy command | `npm run deploy:check && npx wrangler deploy --config wrangler.jsonc` |
-| Include watch paths | `apps/docs/*` |
+| Include watch paths | `apps/docs/*`, `docs/guides/*`, `docs/reference/*` |
 | Build variable | `DOCS_SITE_URL=https://openclientcheck-docs.YOUR_SUBDOMAIN.workers.dev` |
 | Build variable | `NODE_VERSION=24` |
 | Non-production builds | Disabled |
@@ -56,4 +56,4 @@ Use the real address. After deployment, verify the homepage, search, nested guid
 
 The Nimbus scaffold is licensed under MIT (see LICENSE-NIMBUS); OpenClientCheck content and project code remain under the root project license.
 
-Keep the public guides aligned with changes to the SDK contracts and root operational references. Do not import deployment secrets, private configuration, or generated staging files into the site.
+The published guides and the GitHub-readable Markdown share one source of truth. Do not add deployment secrets, private configuration, or generated staging files to public content.

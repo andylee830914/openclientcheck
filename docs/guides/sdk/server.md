@@ -1,6 +1,7 @@
 ---
 title: "Server verification"
 description: "Pin and validate the issuer, application and origin in your API."
+slug: "sdk/server"
 ---
 
 Create one verifier instance per protected application and reuse it across requests.
@@ -31,7 +32,7 @@ Handle CORS preflight separately. The browser's API request must be allowed to s
 
 ## Protect sensitive operations
 
-Use [limited-use proofs](/sdk/limited-use/) for replay-sensitive actions, and enforce normal user permissions or authorization independently. A reusable token is not proof of a unique user or authorization to modify resources.
+Use [limited-use proofs](limited-use.md) for replay-sensitive actions, and enforce normal user permissions or authorization independently. A reusable token is not proof of a unique user or authorization to modify resources.
 
 ## Hono middleware
 
@@ -65,3 +66,6 @@ policy. Pin issuer, app ID, provider and limited-use action on the server; never
 take them from untrusted request input.
 
 For a migration from an API expecting a different credential header, specify the trusted `headerName: "X-Firebase-AppCheck"` option on `createRequestVerifier`, `openClientCheck`, `apiCheck` or `appGuard`. The default remains `X-App-Check`; do not accept both implicitly or weaken token validation. Configure the corresponding header in your API's CORS policy.
+
+
+For optional monitoring and current registry policy checks, see [security metrics](../deploy/metrics.md). The token-only verifier does not query current policy or immediately observe app disablement.

@@ -4,6 +4,7 @@ import nimbus, {
   defineConfig as defineNimbusConfig,
 } from "@cloudflare/nimbus-docs";
 import { tableScroll } from "@cloudflare/nimbus-docs/markdown";
+import { isPublicSource, publicDirectories, syncDocs } from "./scripts/sync-docs.mjs";
 
 const nimbusConfig = defineNimbusConfig({
   // Cloudflare Builds sets the deployed origin; local previews use localhost.
@@ -18,9 +19,9 @@ const nimbusConfig = defineNimbusConfig({
     items: [
       "index",
       { label: "Get started", items: ["quickstart", "concepts"] },
-      { label: "Deploy", items: ["deploy/managed", "deploy/simple", "deploy/admin", "deploy/staging", "deploy/traffic", "deploy/keys"] },
+      { label: "Deploy", items: ["deploy/managed", "deploy/simple", "deploy/admin", "deploy/staging", "deploy/traffic", "deploy/metrics", "deploy/keys"] },
       { label: "Integrate", items: ["sdk/web", "sdk/server", "sdk/firebase", "sdk/limited-use", "sdk/providers"] },
-      { label: "Reference", items: ["reference/api", "security", "privacy", "troubleshooting"] },
+      { label: "Reference", items: ["reference/api", "reference/configuration", "security", "privacy", "troubleshooting"] },
     ],
   },
 });
@@ -41,6 +42,19 @@ export default defineConfig({
     defaultStrategy: "hover",
   },
   integrations: [
+    {
+      name: "openclientcheck-docs-source",
+      hooks: {
+        "astro:config:setup": () => { syncDocs(); },
+        "astro:server:setup": ({ server }) => {
+          server.watcher.add(publicDirectories);
+          const refresh = (file: string) => { if (isPublicSource(file)) syncDocs(); };
+          server.watcher.on("add", refresh);
+          server.watcher.on("change", refresh);
+          server.watcher.on("unlink", refresh);
+        },
+      },
+    },
     nimbus(nimbusConfig, {
       // Authoring rules are opt-in by design — your repo, your taste. The
       // two below are the load-bearing pair: frontmatter has to validate
