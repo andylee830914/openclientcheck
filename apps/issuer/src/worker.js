@@ -71,6 +71,17 @@ export default {
     }
   },
 };
+async function playgroundEnabled(e) {
+  const fallback = e.PLAYGROUND_ENABLED !== "false";
+  if (!e.SETTINGS) return fallback;
+  try {
+    const v = await e.SETTINGS.get("metrics", "json");
+    return typeof v?.playground === "boolean" ? v.playground : fallback;
+  } catch {
+    // The optional playground must not reappear if settings cannot be read.
+    return false;
+  }
+}
 async function route(req, e) {
   const url = new URL(req.url),
     path = url.pathname;
@@ -82,6 +93,11 @@ async function route(req, e) {
   )
     return Response.json({ error: "configuration" }, { status: 503 });
   if (!(await admitIngress(e, req))) return admissionResponse(req, 429);
+  if (
+    (path === "/protected" || !apiPaths.has(path)) &&
+    !(await playgroundEnabled(e))
+  )
+    return admissionResponse(req, 404, "not_found");
   if (!apiPaths.has(path)) {
     if (req.method !== "GET" && req.method !== "HEAD")
       return admissionResponse(req, 404, "not_found");

@@ -44,6 +44,14 @@ export function createAdminConfig(issuerConfig, options = {}) {
   // Validate the same managed configuration the hosted installer accepts.
   // This is a plan only: no SQL writes, secrets or API calls.
   initialAppSql(issuerConfig);
+  const settings = (issuerConfig.kv_namespaces || []).filter(
+    (b) => b.binding === "SETTINGS",
+  );
+  if (
+    settings.length > 1 ||
+    settings.some((b) => !/^[a-f0-9]{32}$/i.test(b.id || ""))
+  )
+    throw Error("SETTINGS must reference one provisioned KV namespace");
   const keyManagement = usesManagedInstaller(issuerConfig);
   const operators = (options.keyOperators || "")
     .split(",")
@@ -119,6 +127,9 @@ export function createAdminConfig(issuerConfig, options = {}) {
       ADMIN_ORIGIN: origin,
       CF_ACCOUNT_ID: account || "REPLACE",
       TRAFFIC_LIMITS: trafficMetadata(issuerConfig),
+      ...(issuerConfig.vars.PLAYGROUND_ENABLED === "false"
+        ? { PLAYGROUND_ENABLED: "false" }
+        : {}),
       ...(keyManagement
         ? { KEY_OPERATORS: [...new Set(operators)].join(",") }
         : {}),
@@ -133,6 +144,9 @@ export function createAdminConfig(issuerConfig, options = {}) {
             },
           ],
         }
+      : {}),
+    ...(settings.length
+      ? { kv_namespaces: [{ binding: "SETTINGS", id: settings[0].id }] }
       : {}),
     d1_databases: [
       {

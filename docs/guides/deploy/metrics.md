@@ -62,7 +62,13 @@ deploy/wrangler.metrics.json, replacing the ID.
 
 Deploy the issuer with the metrics config and the admin separately. With
 SETTINGS bound, an absent preference or read error disables collection.
-An explicit save overrides static metrics flags. Workers KV is eventually
+An explicit save overrides static metrics flags. The same Settings page controls
+the public API playground independently of analytics. Disabling it rejects the
+page, its assets and the /protected test endpoint but leaves token issuance,
+configuration and JWKS available. Keep the issuer assets' run_worker_first set
+to true. With no SETTINGS binding, setting PLAYGROUND_ENABLED to "false" in
+Wrangler also disables the playground. If KV is unavailable, the playground
+fails closed. Workers KV is eventually
 consistent. Allow time for changes to propagate. Reads add cost and latency
 to the issuer's exchange, config and protected endpoints. For external
 API Workers import `withSettings` from `@openclientcheck/server` and pass
@@ -70,4 +76,3 @@ API Workers import `withSettings` from `@openclientcheck/server` and pass
 A METRICS binding is still needed to write. Switching off collection does
 not delete existing events. Remove SETTINGS only after setting the static
 flags to the desired values.
-

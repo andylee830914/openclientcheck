@@ -83,21 +83,38 @@ export async function handle(req, e, auth = authenticate) {
           req.headers.get("Content-Type") !== "application/json"
         )
           return reply({}, 403);
-        const { enabled, sites } = await req.json();
+        const { enabled, sites, playground } = await req.json();
         if (
           typeof enabled !== "boolean" ||
           typeof sites !== "boolean" ||
+          (playground !== undefined && typeof playground !== "boolean") ||
           (!enabled && sites)
         )
           return reply({}, 400);
-        await e.SETTINGS.put("metrics", JSON.stringify({ enabled, sites }));
-        return reply({ enabled, sites, editable: true });
+        const previous =
+          playground === undefined
+            ? await e.SETTINGS.get("metrics", "json")
+            : null;
+        const prefs = {
+          enabled,
+          sites,
+          playground:
+            playground ??
+            previous?.playground ??
+            e.PLAYGROUND_ENABLED !== "false",
+        };
+        await e.SETTINGS.put("metrics", JSON.stringify(prefs));
+        return reply({ ...prefs, editable: true });
       }
       const v = await e.SETTINGS.get("metrics", "json");
       return reply({
         editable: true,
         enabled: v?.enabled === true,
         sites: v?.sites === true,
+        playground:
+          typeof v?.playground === "boolean"
+            ? v.playground
+            : e.PLAYGROUND_ENABLED !== "false",
       });
     }
     if (req.method !== "GET") return reply({}, 405);

@@ -84,12 +84,12 @@ test("settings reject cross-origin writes and opt in explicitly", async () => {
       get: async () => current,
     },
   };
-  const send = (origin, enabled, sites) =>
+  const send = (origin, enabled, sites, playground) =>
     handle(
       request("/api/settings", {
         method: "PUT",
         headers: { Origin: origin, "Content-Type": "application/json" },
-        body: JSON.stringify({ enabled, sites }),
+        body: JSON.stringify({ enabled, sites, playground }),
       }),
       e,
       allow,
@@ -99,6 +99,15 @@ test("settings reject cross-origin writes and opt in explicitly", async () => {
   assert.equal((await send(host, false, true)).status, 400);
   assert.equal((await send(host, true, false)).status, 200);
   assert.equal((await withSettings(e)).METRICS_ENABLED, "true");
+  assert.equal((await send(host, true, false, "false")).status, 400);
+  assert.equal((await send(host, true, false, false)).status, 200);
+  assert.equal(current.playground, false);
+  assert.equal((await send(host, true, true)).status, 200);
+  assert.equal(current.playground, false);
+  assert.deepEqual(
+    await (await handle(request("/api/settings"), e, allow)).json(),
+    { enabled: true, sites: true, playground: false, editable: true },
+  );
   assert.equal(
     (
       await withSettings({
