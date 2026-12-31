@@ -1,0 +1,67 @@
+---
+title: "Server verification"
+description: "Pin and validate the issuer, application and origin in your API."
+---
+
+Create one verifier instance per protected application and reuse it across requests.
+
+```js
+import { createRequestVerifier } from "@openclientcheck/server";
+
+const verify = createRequestVerifier({
+  issuer: "https://check.example.com",
+  appId: "viewer",
+  origins: ["https://app.example.com"],
+});
+
+export async function handler(request) {
+  try {
+    const claims = await verify(request);
+    // Apply your own permission checks and resource budgets here.
+    return Response.json({ ok: true, app: claims.aud });
+  } catch {
+    return new Response(null, { status: 401 });
+  }
+}
+```
+
+The verifier pins the token issuer, audience and exact origins and checks signature and lifetime. It caches the issuer's public JWKS. Never select trusted configuration from request input.
+
+Handle CORS preflight separately. The browser's API request must be allowed to send `X-App-Check`. If you use a different header, set `headerName` explicitly on both sides. Reject tokens issued for another app or purpose.
+
+## Protect sensitive operations
+
+Use [limited-use proofs](/sdk/limited-use/) for replay-sensitive actions, and enforce normal user permissions or authorization independently. A reusable token is not proof of a unique user or authorization to modify resources.
+
+## Hono middleware
+
+```ts
+import { Hono } from "hono";
+import {
+  openClientCheck,
+  type OpenClientCheckVariables,
+} from "@openclientcheck/hono";
+const app = new Hono<{ Variables: OpenClientCheckVariables }>();
+app.use(
+  "/api/*",
+  openClientCheck({
+    issuer: "https://check.example.com",
+    appId: "viewer",
+    origins: ["https://app.example.com"],
+  }),
+);
+app.get("/api/data", (c) =>
+  c.json({ ok: true, app: c.get("openclientcheck").aud }),
+);
+```
+
+Handle CORS preflight before the guard. Middleware fails closed and attaches
+verified claims only; it does not authenticate people or authorize resources.
+For managed policies, monitor mode and optional Analytics Engine integrations,
+use `appGuard` or `apiCheck` from the server package.
+
+Use `verifier` directly for token-only consumers that enforce their own origin
+policy. Pin issuer, app ID, provider and limited-use action on the server; never
+take them from untrusted request input.
+
+For a migration from an API expecting a different credential header, specify the trusted `headerName: "X-Firebase-AppCheck"` option on `createRequestVerifier`, `openClientCheck`, `apiCheck` or `appGuard`. The default remains `X-App-Check`; do not accept both implicitly or weaken token validation. Configure the corresponding header in your API's CORS policy.
