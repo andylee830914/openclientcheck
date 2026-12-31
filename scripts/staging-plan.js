@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import { initialAppSql } from "./deploy.js";
-import { trafficBindings, trafficMetadata } from "../traffic.js";
+import { trafficBindings, trafficMetadata } from "../apps/issuer/src/traffic.js";
 
 const labelPattern = /^[a-z0-9](?:[a-z0-9-]{0,17}[a-z0-9])?$/;
 const subdomainPattern = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
@@ -62,12 +62,12 @@ export function stagingPlan({
   const config = {
     name,
     account_id: accountId,
-    main: "../../staging/worker.js",
+    main: "../../examples/staging/worker.js",
     compatibility_date: "2026-06-01",
     workers_dev: true,
     preview_urls: false,
     assets: {
-      directory: "../../staging/dist",
+      directory: "../../examples/staging/dist",
       binding: "ASSETS",
       run_worker_first: [
         "/exchange",
@@ -104,7 +104,7 @@ export function stagingPlan({
               binding: "DB",
               database_name: databaseName,
               database_id: dbId,
-              migrations_dir: "../../migrations",
+              migrations_dir: "../../deploy/migrations/registry",
             },
           ],
           triggers: { crons: ["*/10 * * * *"] },
@@ -117,12 +117,12 @@ export function stagingPlan({
     ? {
         name: stageBase + label + "-admin",
         account_id: accountId,
-        main: "../../admin-worker.js",
+        main: "../../apps/admin/worker.js",
         compatibility_date: "2026-06-01",
         workers_dev: true,
         preview_urls: false,
         assets: {
-          directory: "../../admin/dist",
+          directory: "../../apps/admin/dist",
           binding: "UI",
           run_worker_first: true,
         },

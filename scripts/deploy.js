@@ -1,4 +1,4 @@
-import { trafficMetadata } from "../traffic.js";
+import { trafficMetadata } from "../apps/issuer/src/traffic.js";
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
