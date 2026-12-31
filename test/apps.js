@@ -1,3 +1,4 @@
+import { allowLimits } from "./helpers/limit-fixture.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
@@ -14,6 +15,8 @@ async function fixture() {
   const db = new DatabaseSync(":memory:");
   db.exec(readFileSync("migrations/0001_apps.sql", "utf8"));
   db.exec(readFileSync("migrations/0002_policies.sql", "utf8"));
+  db.exec(readFileSync("migrations/0003_installation.sql", "utf8"));
+  db.exec(readFileSync("migrations/0004_traffic_profiles.sql", "utf8"));
   function prepare(sql) {
     const s = db.prepare(sql);
     let args = [];
@@ -42,7 +45,7 @@ async function fixture() {
         (await generateKeyPair("ES256", { extractable: true })).privateKey,
       ),
     ),
-    LIMIT: { limit: async () => ({ success: true }) },
+    ...allowLimits(),
   };
   const manage = (body) =>
     handle(
@@ -269,6 +272,7 @@ test("single-app service binding checks SDK contract and rejects provider switch
 });
 test("opt-in refresh runs at half life, then stops on teardown", async (t) => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
+  t.mock.method(Math, "random", () => 0.5);
   let count = 0;
   t.mock.method(globalThis, "fetch", async () =>
     Response.json({ token: "proof", expiresIn: 600 }),
@@ -283,9 +287,9 @@ test("opt-in refresh runs at half life, then stops on teardown", async (t) => {
     },
   });
   await client.getToken();
-  t.mock.timers.tick(299999);
+  t.mock.timers.tick(269000);
   assert.equal(count, 1);
-  t.mock.timers.tick(1);
+  t.mock.timers.tick(62000);
   await client.getToken();
   assert.equal(count, 2);
   client.stop();
@@ -351,7 +355,7 @@ test("managed policies control TTL, refresh, limits and per-app metrics", async 
   const { manage, call, env, keys } = await fixture();
   for (const bad of [
     { mode: "unknown" },
-    { rpm: 99 },
+    { rate_profile: "unknown" },
     { refresh: 1 },
     { ttl: 3601 },
     { ttl: 119 },
@@ -361,25 +365,38 @@ test("managed policies control TTL, refresh, limits and per-app metrics", async 
   env.METRICS_ENABLED = "true";
   env.METRICS = { writeDataPoint: (v) => points.push(v) };
   let key;
-  env.LIMIT_HIGH = {
+  env.LIMIT_HIGH_IP = {
     limit: async (v) => {
       key = v.key;
       return { success: true };
     },
   };
-  await manage({ ...viewer, ttl: 3600, refresh: true, rpm: 60 });
+  await manage({ ...viewer, ttl: 3600, refresh: true, rate_profile: "high" });
   await manage({ ...viewer, id: "cms" });
   const r = await (await call("viewer")).json();
   assert.equal(r.expiresIn, 3600);
   assert.equal(r.autoRefresh, true);
-  assert.match(key, /^viewer:/);
+  assert.equal(key, ISSUER + ":viewer:unknown");
   await verifier(ISSUER, "viewer", await keys())(r.token);
   await call("cms");
   assert.match(points[0].blobs[5], /^[0-9a-f]{24}$/);
   assert.notEqual(points[0].blobs[5], points[1].blobs[5]);
-  env.LIMIT_HIGH.limit = async () => ({ success: false });
+  env.LIMIT_HIGH_IP.limit = async () => ({ success: false });
   assert.equal((await call("viewer")).status, 429);
   assert.equal((await call("cms")).status, 200);
+  assert.equal(
+    (
+      await manage({
+        ...viewer,
+        revision: 1,
+        ttl: 3600,
+        refresh: true,
+        rate_profile: "maximum",
+      })
+    ).status,
+    200,
+  );
+  assert.equal((await call("viewer")).status, 200);
 });
 test("limited SDK never shares pending or cached proofs", async (t) => {
   let n = 0;

@@ -1,3 +1,4 @@
+import { allowLimits } from "./helpers/limit-fixture.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -28,6 +29,7 @@ function database() {
     "0001_apps.sql",
     "0002_policies.sql",
     "0003_installation.sql",
+    "0004_traffic_profiles.sql",
   ]) {
     db.exec(read("migrations/" + migration));
   }
@@ -103,8 +105,8 @@ test("initial enrollment is atomic, idempotent and never overwrites an edited or
   assert.equal(app.enabled, 1);
   assert.equal(app.debug, 0);
   assert.equal(app.mode, "enforce");
-  assert.equal(app.ttl, 600);
-  assert.equal(app.rpm, 30);
+  assert.equal(app.ttl, 1800);
+  assert.equal(app.rate_profile, "standard");
   assert.match(app.metric_key, /^[a-f0-9]{24}$/);
   db.exec(
     "UPDATE apps SET enabled=0, origins='https://edited.example',revision=3 WHERE id='viewer'",
@@ -118,7 +120,8 @@ test("initial enrollment is atomic, idempotent and never overwrites an edited or
   db.exec(sql);
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM apps").get().n, 0);
   assert.equal(
-    db.prepare("SELECT COUNT(*) AS n FROM openclientcheck_installation").get().n,
+    db.prepare("SELECT COUNT(*) AS n FROM openclientcheck_installation").get()
+      .n,
     1,
   );
   db.close();
@@ -135,7 +138,8 @@ test("new install refuses nonempty arbitrary databases and invalid config", () =
   );
   assert.equal(db.prepare("SELECT id FROM apps").get().id, "existing");
   assert.equal(
-    db.prepare("SELECT COUNT(*) AS n FROM openclientcheck_installation").get().n,
+    db.prepare("SELECT COUNT(*) AS n FROM openclientcheck_installation").get()
+      .n,
     0,
   );
   for (const patch of [
@@ -175,6 +179,7 @@ test("managed button binds the first app widget, explicit credentials override, 
         (await generateKeyPair("ES256", { extractable: true })).privateKey,
       ),
     ),
+    ...allowLimits(),
     LIMIT_INGRESS: {
       limit: async ({ key }) => {
         assert.equal(key, issuer + ":unknown");
@@ -212,7 +217,7 @@ test("managed button binds the first app widget, explicit credentials override, 
         action: "openclientcheck",
       });
     };
-    env.LIMIT = {
+    env.LIMIT_STANDARD_IP = {
       limit: async ({ key }) => {
         assert.equal(key, issuer + ":viewer:unknown");
         return { success: true };
@@ -287,6 +292,12 @@ test("Deploy button provisions one dedicated DB and keeps admin and analytics di
   );
   assert.equal(examples.SIGNING_KEY, "REPLACE");
   assert.equal(examples.TURNSTILE_SECRET, "REPLACE");
+  assert.deepEqual(template.assets.run_worker_first, [
+    "/exchange",
+    "/config",
+    "/protected",
+    "/.well-known/jwks.json",
+  ]);
   assert.equal(template.preview_urls, false);
   assert.equal(template.observability.enabled, false);
   assert.equal(template.main, "install-worker.js");

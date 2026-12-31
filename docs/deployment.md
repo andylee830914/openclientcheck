@@ -47,7 +47,7 @@ and limited-use token receipts. No admin Worker or analytics is enabled.
 
    Include ISSUER in ORIGINS to try the same-origin playground.
 
-5. Workers Builds applies native migrations to the provisioned DB binding and
+5. Workers Builds applies native migrations (including traffic profiles) to the provisioned DB binding and
    inserts the first app atomically, before deploying the issuer. Initial
    enrollment happens only once. Redeployments preserve existing app settings
    and never recreate deleted or disabled apps. The installer refuses to seed
@@ -158,7 +158,7 @@ Copy public/sdk.js into your app. Load Turnstile before calling getToken.
 ```
 
 One client per page. Concurrent calls share a promise. Tokens stay in memory
-for nine minutes by default, then refresh on demand. getToken(true) forces a new check.
+for approximately 29 minutes by default, then refresh on demand. getToken(true) forces a new check.
 For cross-origin APIs allow X-App-Check in the API's CORS policy.
 
 ## Verify in Node.js or another Worker
@@ -183,7 +183,7 @@ export async function protectedHandler(request) {
 
 The verifier fetches /.well-known/jwks.json on first use and caches the keys.
 POST /exchange validates the Turnstile response via Siteverify, hostname and
-action=openclientcheck. The Worker signs an ES256 JWT with a default 600-second lifetime.
+action=openclientcheck. The Worker signs an ES256 JWT with a default 1800-second lifetime.
 GET /config exposes only the public site key and app ID.
 
 ## Security boundaries
@@ -193,8 +193,9 @@ GET /config exposes only the public site key and app ID.
 - A successful challenge does not prove code integrity or identity. Origin is
   a browser control, not a credential. A copied bearer token can be replayed
   until expiry. Never log it. Use separate authentication and authorization.
-- The exchange limiter defaults to 30 requests per IP per app per minute per Cloudflare location.
-  Tune it before events with shared Wi-Fi. Apply independent API rate limits.
+- Verify admission capacity and [cost controls](cost-protection.md) before public exposure.
+  Native rate limiting is approximate and location-local, not a global spending ceiling.
+  Apply independent API rate limits.
 - No native attestation, persistent sessions, cross-tab coordination or native SDKs.
   OpenClientCheck JWTs are not Firebase-issued tokens. Turnstile remains a hosted dependency.
 - Tests mock Siteverify. Review and load-test before production use.
@@ -344,7 +345,10 @@ request is denied and that only an allowed account can sign in. Refer to
 [Cloudflare Access for Workers](https://developers.cloudflare.com/workers/configuration/cloudflare-access/).
 
 The generated config remains local and installation-specific. Re-running
-setup with the same binding preserves verified Access settings. The special
+setup with the same binding preserves verified Access settings and synchronizes
+the issuer traffic-profile display values on --apply. The issuer Wrangler
+bindings remain authoritative; changing their numeric limits requires issuer
+redeployment, not an Admin API token. The special
 `--dry-run` option builds and checks the deployment locally without publishing
 or applying a migration. Keep a secure backup of your deployment configuration.
 
@@ -565,11 +569,11 @@ caching. Protect and test recovery of the wrapping secret and database together.
 | Limited-use tokens, debug tokens | Unavailable               | Requires DB                                           |
 | Managed signing keys             | Optional dedicated KEY_DB | Optional dedicated KEY_DB                             |
 
-**Single-app mode.** Configure TOKEN_TTL_SECONDS (120–3600, default 600),
-AUTO_REFRESH (default false), EXCHANGE_RPM (10, 30 or 60) and CHECK_MODE
-(enforce by default, or monitor). Exchange limits apply per app and IP at
-each Cloudflare location, not as a precise global quota. Use unique
-LIMIT_LOW and LIMIT_HIGH namespace IDs.
+**Single-app mode.** Configure TOKEN_TTL_SECONDS (120–3600, default 1800),
+AUTO_REFRESH (default false), RATE_PROFILE (low, standard, high, very_high or
+maximum) and CHECK_MODE (enforce by default, or monitor). Admission ceilings
+and all five profiles are configurable in the issuer Wrangler rate-limit
+bindings. See [cost protection](cost-protection.md).
 
 **Managed apps and upgrades.** Bind the same DB in the issuer and admin
 configs, replace example UUIDs, back up the database, and run:
@@ -578,8 +582,9 @@ configs, replace example UUIDs, back up the database, and run:
 npx wrangler d1 migrations apply DB --remote -c wrangler.apps.json
 ```
 
-Only pending migrations are applied. Existing apps keep the default
-600-second TTL, 30 exchanges per minute and enforce mode. Register apps
+Only pending migrations are applied. Existing apps retain their configured TTL
+and mode. Legacy 10/30/60 policies map to Low/Standard/High. New managed apps
+default to 1800 seconds and Standard. Register apps
 and configure APP_CREDENTIALS before deploying with
 `npm run deploy -- -c wrangler.apps.json`. Retain the ten-minute cleanup
 schedule. If managed signing is already enabled, merge DB, rate limits

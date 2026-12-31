@@ -38,3 +38,9 @@ export function getLimitedUseToken(
   client: ClientCheckClient,
   action: string,
 ): Promise<string>;
+
+export class ClientCheckRetryError extends Error {
+  constructor(status: number, retryAfterMs: number);
+  readonly status: number;
+  readonly retryAfterMs: number;
+}

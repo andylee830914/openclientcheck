@@ -11,6 +11,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { isDeepStrictEqual, parseArgs } from "node:util";
 import { randomUUID } from "node:crypto";
 import { initialAppSql } from "./deploy.js";
+import { trafficMetadata } from "../traffic.js";
 import {
   configuredOrigin,
   customHostname,
@@ -104,6 +105,7 @@ export function createAdminConfig(issuerConfig, options = {}) {
       ...emptyAccess,
       ADMIN_ORIGIN: origin,
       CF_ACCOUNT_ID: account || "REPLACE",
+      TRAFFIC_LIMITS: trafficMetadata(issuerConfig),
     },
     d1_databases: [
       { ...managedDatabase(issuerConfig), migrations_dir: "migrations" },
@@ -118,12 +120,20 @@ export function reuseAdminConfig(proposed, existing) {
   const { ACCESS_ISSUER, ACCESS_AUD } = original.vars || {};
   if (!isDeepStrictEqual({ ACCESS_ISSUER, ACCESS_AUD }, emptyAccess))
     accessValues(ACCESS_ISSUER, ACCESS_AUD);
-  original.vars = { ...original.vars, ...emptyAccess };
+  // Only profile metadata may follow a retuned issuer. Access and DB stay pinned.
+  original.vars = {
+    ...original.vars,
+    ...emptyAccess,
+    TRAFFIC_LIMITS: proposed.vars.TRAFFIC_LIMITS,
+  };
   if (!isDeepStrictEqual(original, proposed))
     throw Error(
       "Existing Admin config differs from this plan; review it or choose a new Admin Worker name",
     );
-  return existing;
+  return {
+    ...existing,
+    vars: { ...existing.vars, TRAFFIC_LIMITS: proposed.vars.TRAFFIC_LIMITS },
+  };
 }
 
 export function configureAccess(config, values, replace = false) {
@@ -280,7 +290,9 @@ export async function runAdmin(mode, args) {
         plan.d1_databases[0].database_id +
         ")" +
         "\nLocal config: " +
-        file,
+        file +
+        "\nTraffic profile limits: " +
+        JSON.stringify(config.vars.TRAFFIC_LIMITS),
     );
     if (!existing) {
       writeNew(path, config);
@@ -317,6 +329,8 @@ export async function runAdmin(mode, args) {
         throw Error("Could not read the issuer D1 verification result");
       }
       assertInstallationMarker(marker, issuer.vars.APP_ID);
+      if (existing && !isDeepStrictEqual(config, existing))
+        replaceJson(path, config);
       deployAdmin(path, config);
       console.log(
         "Enable Cloudflare Access for this Admin Worker, scope All traffic, and allow only trusted administrators.",

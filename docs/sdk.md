@@ -26,8 +26,14 @@ container is created. Custom providers require `provider: "custom"` and a
 fresh `challenge` callback. Proofs and tokens are never put in URLs.
 
 Concurrent regular calls share one exchange. The regular token is cached in
-memory; force refresh bypasses that cache. Auto-refresh is opt-in or inherits
-issuer policy. Call `stop()` on teardown.
+memory (30 minutes by default); force refresh bypasses that cache. Auto-refresh
+is opt-in or inherits issuer policy and uses jitter around half the lifetime.
+A 429 or temporary failure creates a bounded cooldown; subsequent calls do not
+start another challenge while the cooldown is active. Handle
+`ClientCheckRetryError` (status, retryAfterMs) without retrying sooner. An
+already-valid cached regular token can still be returned on demand before its
+expiry. Force refresh and limited-use requests never substitute a cached proof.
+Call `stop()` on teardown.
 
 ## Firebase compatibility
 
@@ -67,7 +73,10 @@ const token = await client.getLimitedUseToken("notebook.generate");
 
 // Firebase adapter (not firebase/app-check's getLimitedUseToken)
 import { getOpenClientCheckLimitedUseToken } from "@openclientcheck/firebase";
-const { token: limitedToken } = await getOpenClientCheckLimitedUseToken(provider, "notebook.generate");
+const { token: limitedToken } = await getOpenClientCheckLimitedUseToken(
+  provider,
+  "notebook.generate",
+);
 ```
 
 Firebase's limited-use API does not pass an OpenClientCheck action to CustomProvider;
@@ -82,7 +91,7 @@ const verify = createRequestVerifier({
   issuer: "https://check.example.com",
   appId: "viewer",
   origins: ["https://app.example.com"],
-  limited: { db: env.DB, action: "notebook.generate" }
+  limited: { db: env.DB, action: "notebook.generate" },
 });
 const claims = await verify(request);
 ```
@@ -95,14 +104,22 @@ authorized retry requires a new token; application idempotency is separate.
 
 ```ts
 import { Hono } from "hono";
-import { openClientCheck, type OpenClientCheckVariables } from "@openclientcheck/hono";
+import {
+  openClientCheck,
+  type OpenClientCheckVariables,
+} from "@openclientcheck/hono";
 const app = new Hono<{ Variables: OpenClientCheckVariables }>();
-app.use("/api/*", openClientCheck({
-  issuer: "https://check.example.com",
-  appId: "viewer",
-  origins: ["https://app.example.com"],
-}));
-app.get("/api/data", c => c.json({ ok: true, app: c.get("openclientcheck").aud }));
+app.use(
+  "/api/*",
+  openClientCheck({
+    issuer: "https://check.example.com",
+    appId: "viewer",
+    origins: ["https://app.example.com"],
+  }),
+);
+app.get("/api/data", (c) =>
+  c.json({ ok: true, app: c.get("openclientcheck").aud }),
+);
 ```
 
 Handle CORS preflight before the guard. Middleware fails closed and attaches

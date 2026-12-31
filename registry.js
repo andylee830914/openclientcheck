@@ -1,4 +1,9 @@
-import { staticPolicy, validPolicy } from "./policy.js";
+import {
+  staticPolicy,
+  validPolicy,
+  DEFAULT_TTL,
+  legacyProfile,
+} from "./policy.js";
 import { base64url } from "jose";
 const digest = async (s) =>
   base64url.encode(
@@ -40,7 +45,7 @@ export async function appFor(e, id) {
     TTL: app.ttl,
     MODE: app.mode,
     AUTO_REFRESH: !!app.refresh,
-    RPM: app.rpm,
+    RATE_PROFILE: app.rate_profile ?? legacyProfile(app.rpm),
     METRIC_KEY: app.metric_key,
   };
 }
@@ -70,7 +75,15 @@ export async function manage(req, e, reply) {
         )
         .bind(Date.now()),
     ]);
-    return reply({ managed: true, apps: apps.results, tokens: tokens.results });
+    return reply({
+      managed: true,
+      apps: apps.results.map(({ rpm, rate_profile, ...app }) => ({
+        ...app,
+        rate_profile: rate_profile ?? legacyProfile(rpm),
+      })),
+      tokens: tokens.results,
+      traffic: e.TRAFFIC_LIMITS ?? null,
+    });
   }
   if (
     req.method !== "PUT" ||
@@ -82,8 +95,14 @@ export async function manage(req, e, reply) {
   if (!validId(body?.id)) return reply({}, 400);
   const { id, op, revision, enabled, debug, origins } = body;
   if (op === "save") {
-    const { ttl = 600, refresh = false, mode = "enforce", rpm = 30 } = body;
-    if (!validPolicy({ ttl, rpm, refresh, mode })) return reply({}, 400);
+    const {
+      ttl = DEFAULT_TTL,
+      refresh = false,
+      mode = "enforce",
+      rate_profile = "standard",
+    } = body;
+    if (!validPolicy({ ttl, rate_profile, refresh, mode }))
+      return reply({}, 400);
     const provider = body.provider ?? "turnstile";
     if (!["custom", "turnstile"].includes(provider)) return reply({}, 400);
     if (
@@ -100,7 +119,7 @@ export async function manage(req, e, reply) {
       revision === 0
         ? await db
             .prepare(
-              "INSERT OR IGNORE INTO apps(id,origins,enabled,debug,provider,ttl,refresh,mode,rpm,metric_key) VALUES(?,?,?,?,?,?,?,?,?,lower(hex(randomblob(12))))",
+              "INSERT OR IGNORE INTO apps(id,origins,enabled,debug,provider,ttl,refresh,mode,rate_profile,metric_key) VALUES(?,?,?,?,?,?,?,?,?,lower(hex(randomblob(12))))",
             )
             .bind(
               id,
@@ -111,12 +130,12 @@ export async function manage(req, e, reply) {
               ttl,
               +refresh,
               mode,
-              rpm,
+              rate_profile,
             )
             .run()
         : await db
             .prepare(
-              "UPDATE apps SET origins=?,enabled=?,debug=?,provider=?,ttl=?,refresh=?,mode=?,rpm=?,revision=revision+1 WHERE id=? AND revision=?",
+              "UPDATE apps SET origins=?,enabled=?,debug=?,provider=?,ttl=?,refresh=?,mode=?,rate_profile=?,revision=revision+1 WHERE id=? AND revision=?",
             )
             .bind(
               list.join(","),
@@ -126,7 +145,7 @@ export async function manage(req, e, reply) {
               ttl,
               +refresh,
               mode,
-              rpm,
+              rate_profile,
               id,
               revision,
             )
