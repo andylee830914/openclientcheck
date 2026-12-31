@@ -1,0 +1,41 @@
+---
+title: "Limited-use tokens"
+description: "Obtain and atomically consume a fresh action-bound token."
+---
+
+D1-managed mode issues 60-second, action-bound tokens. A fresh proof is required
+for each exchange. Ordinary tokens are rejected by limited-use verifiers, and
+a spent token cannot be used again.
+
+```js
+// Standalone SDK
+const token = await client.getLimitedUseToken("notebook.generate");
+
+// Firebase adapter (not firebase/app-check's getLimitedUseToken)
+import { getOpenClientCheckLimitedUseToken } from "@openclientcheck/firebase";
+const { token: limitedToken } = await getOpenClientCheckLimitedUseToken(
+  provider,
+  "notebook.generate",
+);
+```
+
+Firebase's limited-use API does not pass an OpenClientCheck action to CustomProvider;
+do not use it for OpenClientCheck replay protection. The explicit helper requests a
+fresh, action-bound token outside Firebase's ordinary cache.
+
+On the server, construct a verifier with trusted, fixed options:
+
+```js
+import { createRequestVerifier } from "@openclientcheck/server";
+const verify = createRequestVerifier({
+  issuer: "https://check.example.com",
+  appId: "viewer",
+  origins: ["https://app.example.com"],
+  limited: { db: env.DB, action: "notebook.generate" },
+});
+const claims = await verify(request);
+```
+
+Authenticate and authorize sensitive operations independently. Use the same D1
+database across consumers; validate origin before consuming a proof. An
+authorized retry requires a new token; application idempotency is separate.
