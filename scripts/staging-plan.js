@@ -10,7 +10,7 @@ const subdomainPattern = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
 const uuidPattern =
   /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
 const accountPattern = /^[a-f0-9]{32}$/i;
-const stageBase = "edgecheck-stg-";
+const stageBase = "openclientcheck-stg-";
 
 export function stagingPlan({
   accountId,
@@ -118,7 +118,7 @@ export function stagingPlan({
         }
       : {}),
   };
-  const dir = ".edgecheck-staging/" + label + "-" + mode;
+  const dir = ".openclientcheck-staging/" + label + "-" + mode;
   const seedSql = mode === "managed" ? initialAppSql(config) + "\n" : null;
   const adminConfig = accessIssuer
     ? {
@@ -176,7 +176,7 @@ function run() {
     accessAud: values["access-aud"],
   });
   // New installation only: never overwrite an existing plan or secrets.
-  mkdirSync(".edgecheck-staging", { recursive: true, mode: 0o700 });
+  mkdirSync(".openclientcheck-staging", { recursive: true, mode: 0o700 });
   mkdirSync(plan.dir, { mode: 0o700 });
   writeFileSync(
     plan.dir + "/wrangler.json",

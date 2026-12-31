@@ -1,5 +1,5 @@
-# @edgecheck/server
+# @openclientcheck/server
 
-Pin and verify EdgeCheck JWTs in Node.js and Cloudflare Workers.
+Pin and verify OpenClientCheck JWTs in Node.js and Cloudflare Workers.
 
 Developer preview; not published to npm. See the [SDK integration guide](https://github.com/andylee830914/edgecheck/blob/main/docs/sdk.md).

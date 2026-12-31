@@ -33,7 +33,7 @@ const exchange = (o = origin, e = env) =>
     },
     e,
   );
-const valid = { success: true, hostname: "app.example", action: "edgecheck" };
+const valid = { success: true, hostname: "app.example", action: "openclientcheck" };
 const mock = (t, data) =>
   t.mock.method(globalThis, "fetch", async () => Response.json(data));
 const jwks = await (await send("/.well-known/jwks.json")).json();
@@ -53,7 +53,7 @@ test("exchange and verify in Worker and backend", async (t) => {
 });
 test("expired token", async () => {
   const token = await new SignJWT({ origin })
-    .setProtectedHeader({ alg: "ES256", typ: "edgecheck+jwt" })
+    .setProtectedHeader({ alg: "ES256", typ: "openclientcheck+jwt" })
     .setIssuer(issuer)
     .setAudience(appId)
     .setJti("test")

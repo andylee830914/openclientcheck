@@ -25,7 +25,7 @@ and limited-use token receipts. No admin Worker or analytics is enabled.
    alone is enough; no checkout is needed. In a private directory, run:
 
    ```sh
-   node -e 'const {generateKeyPairSync}=require("node:crypto"); const {writeFileSync}=require("node:fs"); const {privateKey}=generateKeyPairSync("ec",{namedCurve:"prime256v1"}); writeFileSync("edgecheck-signing-key.json",JSON.stringify(privateKey.export({format:"jwk"})),{mode:0o600,flag:"wx"})'
+   node -e 'const {generateKeyPairSync}=require("node:crypto"); const {writeFileSync}=require("node:fs"); const {privateKey}=generateKeyPairSync("ec",{namedCurve:"prime256v1"}); writeFileSync("openclientcheck-signing-key.json",JSON.stringify(privateKey.export({format:"jwk"})),{mode:0o600,flag:"wx"})'
    ```
 
    Keep the file private and back up the key. Copy its JSON into the
@@ -71,6 +71,15 @@ binding and leaves analytics disabled. The public issuer never serves the admin 
 See [Cloudflare's deploy-button documentation](https://developers.cloudflare.com/workers/platform/deploy-buttons/).
 The private source repository cannot provide a public deploy button; use the
 [isolated staging guide](staging.md) until release review is complete.
+
+## Preview rename
+
+OpenClientCheck uses the new resource names and token identifiers from its first
+deployment. The earlier unpublished preview was not deployed. For development,
+use a fresh local test database and fresh temporary keys rather than reusing
+pre-rename local state. The deployment button points to the current source
+repository until the repository itself is renamed. Never modify an unrelated
+database or rotate existing production application credentials.
 
 ## Use a custom issuer domain
 
@@ -136,8 +145,8 @@ Copy public/sdk.js into your app. Load Turnstile before calling getToken.
 <div id="widget"></div>
 <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"></script>
 <script type="module">
-  import { createAppCheck } from "./sdk.js";
-  const client = createAppCheck({
+  import { createClientCheck } from "./sdk.js";
+  const client = createClientCheck({
     issuer: "https://check.example.com",
     appId: "demo-web",
     siteKey: "YOUR_PUBLIC_SITE_KEY",
@@ -159,7 +168,7 @@ Use the server SDK and initialize once per process or isolate. See [SDK integrat
 Pin the issuer and app ID in trusted server configuration.
 
 ```js
-import { verifier } from "@edgecheck/server";
+import { verifier } from "@openclientcheck/server";
 const verify = verifier("https://check.example.com", "demo-web");
 export async function protectedHandler(request) {
   try {
@@ -175,7 +184,7 @@ export async function protectedHandler(request) {
 
 The verifier fetches /.well-known/jwks.json on first use and caches the keys.
 POST /exchange validates the Turnstile response via Siteverify, hostname and
-action=edgecheck. The Worker signs an ES256 JWT with a default 600-second lifetime.
+action=openclientcheck. The Worker signs an ES256 JWT with a default 600-second lifetime.
 GET /config exposes only the public site key and app ID.
 
 ## Security boundaries
@@ -188,7 +197,7 @@ GET /config exposes only the public site key and app ID.
 - The exchange limiter defaults to 30 requests per IP per app per minute per Cloudflare location.
   Tune it before events with shared Wi-Fi. Apply independent API rate limits.
 - No native attestation, persistent sessions, cross-tab coordination or native SDKs.
-  EdgeCheck JWTs are not Firebase-issued tokens. Turnstile remains a hosted dependency.
+  OpenClientCheck JWTs are not Firebase-issued tokens. Turnstile remains a hosted dependency.
 - Tests mock Siteverify. Review and load-test before production use.
 
 [Turnstile validation](https://developers.cloudflare.com/turnstile/get-started/server-side-validation/) ·
@@ -209,8 +218,8 @@ Worker's config. Use a fixed route number (1–99) per handler. Reserve 1 for
 the demo. Never derive these numbers from a URL or identity.
 
 ```js
-import { apiCheck } from "@edgecheck/server";
-import { verifier } from "@edgecheck/server";
+import { apiCheck } from "@openclientcheck/server";
+import { verifier } from "@openclientcheck/server";
 const verify = verifier("https://check.example.com", "demo-web");
 export default {
   async fetch(request, env) {
@@ -306,8 +315,8 @@ Then copy the generated config filename printed by the setup command and run
 (the example assumes the default installer Worker name):
 
 ```sh
-npm run admin:access -- --config wrangler.admin.edgecheck-admin.local.json
-npm run admin:access -- --config wrangler.admin.edgecheck-admin.local.json --apply
+npm run admin:access -- --config wrangler.admin.openclientcheck-admin.local.json
+npm run admin:access -- --config wrangler.admin.openclientcheck-admin.local.json --apply
 ```
 
 The first command only verifies the signed Cloudflare Access metadata returned
@@ -323,7 +332,7 @@ after enabling Access. Alternatively use the team domain and Application AUD
 shown in Zero Trust:
 
 ```sh
-npm run admin:access -- --config wrangler.admin.edgecheck-admin.local.json \
+npm run admin:access -- --config wrangler.admin.openclientcheck-admin.local.json \
   --access-issuer https://YOUR-TEAM.cloudflareaccess.com \
   --access-aud YOUR_APPLICATION_AUD --apply
 ```
@@ -356,7 +365,7 @@ or applying a migration. Keep a secure backup of your deployment configuration.
    account-scoped Analytics Read secret via
    `npx wrangler secret put CF_ANALYTICS_TOKEN -c wrangler.admin.json`.
    Never add this credential to Vite, the issuer or a tracked config.
-   Use one edgecheck_events dataset per installation. If renamed, change
+   Use one openclientcheck_events dataset per installation. If renamed, change
    the static dataset in admin-worker.js and report.js together.
 4. Confirm anonymous access is denied and the permitted admin sees real data.
    The dashboard groups sampled results over 1 hour, 24 hours or 7 days.
@@ -393,7 +402,7 @@ original single-app setup still works. For a manual upgrade of an existing
 single-app issuer:
 
 1. Create a dedicated D1 database. Add the same top-level
-   `"d1_databases":[{"binding":"DB","database_name":"edgecheck","database_id":"YOUR_ID"}]`
+   `"d1_databases":[{"binding":"DB","database_name":"openclientcheck","database_id":"YOUR_ID"}]`
    to the issuer config you use and wrangler.admin.json.
    Run `npx wrangler d1 migrations apply DB --remote -c wrangler.admin.json`.
 2. Deploy the Access-protected admin first. Only grant access to trusted
@@ -409,14 +418,14 @@ single-app issuer:
    API backends must pin the intended audience independently of client input.
    The dashboard can filter newly recorded events by app. Disabling an app stops new issuance,
    not offline verification of already issued tokens.
-4. Optionally set isTokenAutoRefreshEnabled to true on createAppCheck.
+4. Optionally set isTokenAutoRefreshEnabled to true on createClientCheck.
    After the first getToken the SDK refreshes halfway through the lifetime.
    Call stop() on teardown. A failed background attempt retries on demand.
 
 ### Debug builds only
 
 Enable debug on a development app and issue a one-hour secret in the console.
-Pass debugToken to createAppCheck from a secure test harness. Never commit it,
+Pass debugToken to createClientCheck from a secure test harness. Never commit it,
 log it or ship it in public builds. Only the digest is stored. Use
 `verifier(issuer,appId,undefined,{debugOnly:true})` in a dedicated test
 backend. Normal verifiers reject debug JWTs and vice versa.
@@ -463,7 +472,7 @@ A browser integrates a proof callback, while the backend pins the provider:
 
 ```js
 // Browser
-const client = createAppCheck({
+const client = createClientCheck({
   issuer,
   appId,
   provider: "custom",
@@ -485,7 +494,7 @@ fallback to another production provider.
 
 The browser demo covers Turnstile only. Custom deployments must supply their
 own proof service and browser adapter. The service receives no cookies or
-debug secrets from EdgeCheck. Review its data handling separately. Use a
+debug secrets from OpenClientCheck. Review its data handling separately. Use a
 new app ID for a migration that requires simultaneous support for different
 proof types. The built-in /protected endpoint is a demonstration, not a
 replacement for pinning your own backend's issuer, app ID and provider.
@@ -606,7 +615,7 @@ the guard once for the pinned route and environment. Run it after independent
 user authorization and before the costly side effect.
 
 ```js
-import { appGuard } from "@edgecheck/server";
+import { appGuard } from "@openclientcheck/server";
 
 const check = appGuard(env, {
   issuer: "https://check.example.com",

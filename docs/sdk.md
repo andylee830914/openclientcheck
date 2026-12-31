@@ -5,9 +5,17 @@ scope is reserved or assumed. Run `npm ci`; inspect tarballs with
 `npm run pack:check` or create local tarballs using `npm pack --workspaces`.
 Install dependent package tarballs together when testing in another project.
 
+For the earlier unpublished EdgeCheck preview, update `@edgecheck/*` imports
+to `@openclientcheck/*`. The Firebase adapter now exports
+`OpenClientCheckProvider` and `getOpenClientCheckLimitedUseToken`; the Hono
+adapter exports `openClientCheck` and `OpenClientCheckVariables` and exposes
+claims under `openclientcheck`. The standalone SDK also retains the earlier `createAppCheck` alias. The default
+`X-App-Check` header is unchanged. Use matching issuer and verifier versions;
+pre-rename preview tokens are not supported.
+
 ## Standalone web SDK
 
-`createAppCheck({ issuer, appId, siteKey?, container?, provider?, challenge?, debugToken?, isTokenAutoRefreshEnabled? })`
+`createClientCheck({ issuer, appId, siteKey?, container?, provider?, challenge?, debugToken?, isTokenAutoRefreshEnabled? })`
 returns a client with `getToken(force?)`, `getLimitedUseToken(action)`, and
 `stop()`.
 
@@ -23,21 +31,21 @@ issuer policy. Call `stop()` on teardown.
 
 ## Firebase compatibility
 
-`EdgeCheckProvider` uses Firebase's official `CustomProvider`. EdgeCheck
+`OpenClientCheckProvider` uses Firebase's official `CustomProvider`. OpenClientCheck
 exchanges an attestation for its own JWT and returns the expiration timestamp.
 The official SDK owns reusable token caching, refresh and token-change listeners.
 Firebase JS SDK 13.5.0 is used in compatibility tests. This is an experimental
 integration, not an officially supported Firebase token format.
 
-Use a dedicated, stable Firebase app name scoped to the EdgeCheck issuer and
+Use a dedicated, stable Firebase app name scoped to the OpenClientCheck issuer and
 app ID. Do not reuse an existing Firebase app instance or cache that previously
 held Firebase-issued tokens, or share the name between different issuers/apps.
 Do not initialize Firebase products on this dedicated app. Their servers do
-not accept EdgeCheck JWTs. Keep the original Firebase app/provider for those
+not accept OpenClientCheck JWTs. Keep the original Firebase app/provider for those
 services.
 
-Do not enable Firebase's global App Check debug mode for the EdgeCheck app.
-For authorized EdgeCheck development, pass an EdgeCheck debug secret via
+Do not enable Firebase's global App Check debug mode for the OpenClientCheck app.
+For authorized OpenClientCheck development, pass an OpenClientCheck debug secret via
 `debugToken` and use a separate debug verifier. Never ship debug credentials.
 
 The Firebase SDK may persist reusable tokens in IndexedDB, unlike the standalone
@@ -58,18 +66,18 @@ a spent token cannot be used again.
 const token = await client.getLimitedUseToken("notebook.generate");
 
 // Firebase adapter (not firebase/app-check's getLimitedUseToken)
-import { getEdgeCheckLimitedUseToken } from "@edgecheck/firebase";
-const { token: limitedToken } = await getEdgeCheckLimitedUseToken(provider, "notebook.generate");
+import { getOpenClientCheckLimitedUseToken } from "@openclientcheck/firebase";
+const { token: limitedToken } = await getOpenClientCheckLimitedUseToken(provider, "notebook.generate");
 ```
 
-Firebase's limited-use API does not pass an EdgeCheck action to CustomProvider;
-do not use it for EdgeCheck replay protection. The explicit helper requests a
+Firebase's limited-use API does not pass an OpenClientCheck action to CustomProvider;
+do not use it for OpenClientCheck replay protection. The explicit helper requests a
 fresh, action-bound token outside Firebase's ordinary cache.
 
 On the server, construct a verifier with trusted, fixed options:
 
 ```js
-import { createRequestVerifier } from "@edgecheck/server";
+import { createRequestVerifier } from "@openclientcheck/server";
 const verify = createRequestVerifier({
   issuer: "https://check.example.com",
   appId: "viewer",
@@ -87,14 +95,14 @@ authorized retry requires a new token; application idempotency is separate.
 
 ```ts
 import { Hono } from "hono";
-import { edgeCheck, type EdgeCheckVariables } from "@edgecheck/hono";
-const app = new Hono<{ Variables: EdgeCheckVariables }>();
-app.use("/api/*", edgeCheck({
+import { openClientCheck, type OpenClientCheckVariables } from "@openclientcheck/hono";
+const app = new Hono<{ Variables: OpenClientCheckVariables }>();
+app.use("/api/*", openClientCheck({
   issuer: "https://check.example.com",
   appId: "viewer",
   origins: ["https://app.example.com"],
 }));
-app.get("/api/data", c => c.json({ ok: true, app: c.get("edgecheck").aud }));
+app.get("/api/data", c => c.json({ ok: true, app: c.get("openclientcheck").aud }));
 ```
 
 Handle CORS preflight before the guard. Middleware fails closed and attaches
@@ -114,4 +122,4 @@ an in-memory SQLite representation of D1, and mocked Turnstile verification.
 It checks IndexedDB persistence across reload, forced refresh and limited-use
 replay rejection. It does not contact production. It is not part of default CI.
 
-For a migration from an API expecting a different credential header, specify the trusted `headerName: "X-Firebase-AppCheck"` option on `createRequestVerifier`, `edgeCheck`, `apiCheck` or `appGuard`. The default remains `X-App-Check`; do not accept both implicitly or weaken token validation. Configure the corresponding header in your API's CORS policy.
+For a migration from an API expecting a different credential header, specify the trusted `headerName: "X-Firebase-AppCheck"` option on `createRequestVerifier`, `openClientCheck`, `apiCheck` or `appGuard`. The default remains `X-App-Check`; do not accept both implicitly or weaken token validation. Configure the corresponding header in your API's CORS policy.

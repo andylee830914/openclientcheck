@@ -65,7 +65,7 @@ test("managed rotation gates, stale command, signature overlap and encrypted sto
   t.mock.method(globalThis, "fetch", async () =>
     Response.json({
       success: true,
-      action: "edgecheck",
+      action: "openclientcheck",
       hostname: "web.example",
     }),
   );

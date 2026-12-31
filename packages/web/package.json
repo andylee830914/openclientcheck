@@ -1,7 +1,7 @@
 {
-  "name": "@edgecheck/web",
+  "name": "@openclientcheck/web",
   "version": "0.7.0",
-  "description": "Lightweight EdgeCheck browser SDK",
+  "description": "Lightweight OpenClientCheck browser SDK",
   "type": "module",
   "license": "Apache-2.0",
   "repository": {

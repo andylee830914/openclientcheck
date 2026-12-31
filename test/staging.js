@@ -17,7 +17,7 @@ import { generateKeyPair, exportJWK, createLocalJWKSet } from "jose";
 import { stagingPlan } from "../scripts/staging-plan.js";
 import staging from "../staging/worker.js";
 import issuer from "../worker.js";
-import { createRequestVerifier } from "@edgecheck/server";
+import { createRequestVerifier } from "@openclientcheck/server";
 import { handle } from "../admin-worker.js";
 
 const accountId = "a".repeat(32),
@@ -34,18 +34,18 @@ test("staging plan isolates every resource from normal configurations", () => {
     accessIssuer: "https://test.cloudflareaccess.com",
     accessAud: "b".repeat(64),
   });
-  assert.equal(plan.name, "edgecheck-stg-qa-123-simple");
-  assert.equal(managed.name, "edgecheck-stg-qa-123-managed");
+  assert.equal(plan.name, "openclientcheck-stg-qa-123-simple");
+  assert.equal(managed.name, "openclientcheck-stg-qa-123-managed");
   assert.equal(plan.config.d1_databases, undefined);
   assert.equal(
     managed.config.d1_databases[0].database_name,
-    "edgecheck-stg-qa-123-db",
+    "openclientcheck-stg-qa-123-db",
   );
   assert.equal(managed.config.d1_databases[0].database_id, dbId);
   assert.equal(managed.adminConfig.d1_databases[0].database_id, dbId);
   assert.notEqual(managed.adminConfig.name, managed.config.name);
   assert.ok(managed.seedSql.includes(managed.origin));
-  assert.ok(managed.seedSql.includes("edgecheck_installation"));
+  assert.ok(managed.seedSql.includes("openclientcheck_installation"));
   for (const p of [plan, managed]) {
     assert.equal(p.config.route, undefined);
     assert.equal(p.config.routes, undefined);
@@ -133,7 +133,7 @@ async function fixture(t, mode) {
     return Response.json({
       success: true,
       hostname: new URL(origin).hostname,
-      action: "edgecheck",
+      action: "openclientcheck",
     });
   });
   const send = (path, init = {}, override = env) =>
@@ -312,7 +312,7 @@ test("admin displays unconfigured analytics without making an external query", a
 });
 
 test("staging secret preparation refuses wrong-host widgets and never overwrites keys", (t) => {
-  const root = mkdtempSync(join(tmpdir(), "edgecheck-staging-"));
+  const root = mkdtempSync(join(tmpdir(), "openclientcheck-staging-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const dir = join(root, plan.dir);
   mkdirSync(dir, { recursive: true });

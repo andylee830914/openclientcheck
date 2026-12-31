@@ -166,7 +166,7 @@ export function assertInstallationMarker(result, appId) {
       : undefined;
   if (!Array.isArray(rows) || rows.length !== 1 || rows[0]?.app_id !== appId)
     throw Error(
-      "The selected D1 database does not contain the issuer's initialized EdgeCheck registry",
+      "The selected D1 database does not contain the issuer's initialized OpenClientCheck registry",
     );
 }
 
@@ -302,7 +302,7 @@ export async function runAdmin(mode, args) {
           "-c",
           issuerPath,
           "--command",
-          "SELECT app_id FROM edgecheck_installation WHERE id=1",
+          "SELECT app_id FROM openclientcheck_installation WHERE id=1",
           "--json",
         ],
         {

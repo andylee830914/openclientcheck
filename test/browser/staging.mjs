@@ -104,7 +104,7 @@ try {
       return Response.json({
         success: true,
         hostname: new URL(p.origin).hostname,
-        action: "edgecheck",
+        action: "openclientcheck",
       });
     };
     const context = await browser.newContext();

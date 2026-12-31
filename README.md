@@ -1,4 +1,4 @@
-# EdgeCheck
+# OpenClientCheck
 
 **Verify clients without identifying users.**
 
@@ -41,24 +41,24 @@ Access, custom domains, and database-free installations.
 
 These packages are local npm workspaces; they are **not yet published to npm**. Build local tarballs with `npm pack --workspaces` to try them in another project.
 
-| Package               | Purpose                    |
-| --------------------- | -------------------------- |
-| `@edgecheck/web`      | Standalone browser SDK     |
-| `@edgecheck/firebase` | Firebase App Check adapter |
-| `@edgecheck/server`   | Backend verification       |
-| `@edgecheck/hono`     | Hono middleware            |
+| Package                     | Purpose                    |
+| --------------------------- | -------------------------- |
+| `@openclientcheck/web`      | Standalone browser SDK     |
+| `@openclientcheck/firebase` | Firebase App Check adapter |
+| `@openclientcheck/server`   | Backend verification       |
+| `@openclientcheck/hono`     | Hono middleware            |
 
 ### Firebase App Check
 
-Use the official SDK with a dedicated Firebase app instance for EdgeCheck-protected APIs.
+Use the official SDK with a dedicated Firebase app instance for OpenClientCheck-protected APIs.
 
 ```js
 import { initializeApp } from "firebase/app";
 import { initializeAppCheck, getToken } from "firebase/app-check";
-import { EdgeCheckProvider } from "@edgecheck/firebase";
+import { OpenClientCheckProvider } from "@openclientcheck/firebase";
 
-const app = initializeApp(firebaseConfig, "edgecheck-viewer");
-const provider = new EdgeCheckProvider({
+const app = initializeApp(firebaseConfig, "openclientcheck-viewer");
+const provider = new OpenClientCheckProvider({
   issuer: "https://check.example.com",
   appId: "viewer",
 });
@@ -70,14 +70,14 @@ const { token } = await getToken(appCheck);
 await fetch("/api/data", { headers: { "X-App-Check": token } });
 ```
 
-EdgeCheck JWTs are not Firebase-issued tokens and cannot authorize Firebase services. See [SDK integration](docs/sdk.md) for migration and limited-use tokens.
+OpenClientCheck JWTs are not Firebase-issued tokens and cannot authorize Firebase services. See [SDK integration](docs/sdk.md) for migration and limited-use tokens.
 
 ### Without Firebase
 
 ```js
-import { createAppCheck } from "@edgecheck/web";
+import { createClientCheck } from "@openclientcheck/web";
 
-const client = createAppCheck({
+const client = createClientCheck({
   issuer: "https://check.example.com",
   appId: "viewer",
 });
@@ -88,7 +88,7 @@ await fetch("/api/data", { headers: { "X-App-Check": token } });
 ### Verify on your backend
 
 ```js
-import { createRequestVerifier } from "@edgecheck/server";
+import { createRequestVerifier } from "@openclientcheck/server";
 
 const verify = createRequestVerifier({
   issuer: "https://check.example.com",

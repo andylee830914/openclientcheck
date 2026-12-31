@@ -4,7 +4,7 @@
     name="viewport"
     content="width=device-width,initial-scale=1"
   />
-  <title>EdgeCheck · API playground</title>
+  <title>OpenClientCheck · API playground</title>
   <style>
     body {
       background: #f6f5f0;
@@ -62,7 +62,7 @@
       color: #52605b;
     }
   </style>
-  <header><b>✓</b> EDGECHECK</header>
+  <header><b>✓</b> OPENCLIENTCHECK</header>
   <h1>Try a protected API.</h1>
   <p>
     Compare the same request with and without a browser check. No account
@@ -88,7 +88,7 @@
   </p>
   <p id="stats"></p>
   <script type="module">
-    import { createAppCheck } from "./sdk.js";
+    import { createClientCheck } from "./sdk.js";
     let loading;
     function loadWidget() {
       if (!loading)
@@ -126,7 +126,7 @@
       document.querySelector("#stats").textContent = cfg.metrics
         ? "Security events are retained for three months in Cloudflare Analytics Engine."
         : "Optional security metrics are off.";
-      const client = createAppCheck({ ...cfg, container: "#widget" });
+      const client = createClientCheck({ ...cfg, container: "#widget" });
       document.querySelector("#skip").onclick = () => call({});
       document.querySelector("#check").onclick = async () => {
         out.textContent = "Verifying…";

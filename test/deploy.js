@@ -9,11 +9,11 @@ import install from "../install-worker.js";
 const read = (path) =>
   readFileSync(new URL("../" + path, import.meta.url), "utf8");
 const template = JSON.parse(read("wrangler.json"));
-const issuer = "https://edgecheck-test.example.workers.dev";
+const issuer = "https://openclientcheck-test.example.workers.dev";
 const origin = "https://viewer.example";
 function provisioned() {
   const config = structuredClone(template);
-  config.name = "edgecheck-test";
+  config.name = "openclientcheck-test";
   config.d1_databases[0].database_id = "12345678-1234-1234-1234-123456789abc";
   config.vars = {
     ISSUER: issuer,
@@ -118,7 +118,7 @@ test("initial enrollment is atomic, idempotent and never overwrites an edited or
   db.exec(sql);
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM apps").get().n, 0);
   assert.equal(
-    db.prepare("SELECT COUNT(*) AS n FROM edgecheck_installation").get().n,
+    db.prepare("SELECT COUNT(*) AS n FROM openclientcheck_installation").get().n,
     1,
   );
   db.close();
@@ -131,16 +131,16 @@ test("new install refuses nonempty arbitrary databases and invalid config", () =
   );
   assert.throws(
     () => db.exec(initialAppSql(provisioned())),
-    /empty EdgeCheck database/,
+    /empty OpenClientCheck database/,
   );
   assert.equal(db.prepare("SELECT id FROM apps").get().id, "existing");
   assert.equal(
-    db.prepare("SELECT COUNT(*) AS n FROM edgecheck_installation").get().n,
+    db.prepare("SELECT COUNT(*) AS n FROM openclientcheck_installation").get().n,
     0,
   );
   for (const patch of [
     { ISSUER: "https://wrong.example.workers.dev" },
-    { ISSUER: "https://edgecheck-test.workers.dev" },
+    { ISSUER: "https://openclientcheck-test.workers.dev" },
     { ORIGINS: "https://viewer.example/path" },
     { ORIGINS: "*" },
     { APP_ID: "viewer'); DROP TABLE apps;--" },
@@ -209,7 +209,7 @@ test("managed button binds the first app widget, explicit credentials override, 
       return Response.json({
         success: true,
         hostname: "viewer.example",
-        action: "edgecheck",
+        action: "openclientcheck",
       });
     };
     env.LIMIT = {
