@@ -36,6 +36,8 @@ review the plan before applying it. See
 [Admin installation](docs/guides/deploy/admin.md#guided-installation) for
 Access, custom domains, and database-free installations.
 
+To upgrade an existing installation, use the [update workflow](docs/guides/deploy/updates.md). It creates a reviewable PR without replacing your deployed resources.
+
 ## Integrate
 
 These packages are local npm workspaces; they are **not yet published to npm**. Build local tarballs with `npm pack --workspaces` to try them in another project.

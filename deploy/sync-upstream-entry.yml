@@ -1,0 +1,105 @@
+name: Sync Upstream
+on:
+  workflow_dispatch:
+    inputs:
+      release:
+        description: Stable release tag (or latest)
+        default: latest
+        required: true
+      initial_base:
+        description: Original upstream commit SHA (first update only, if needed)
+        required: false
+      preview_commit:
+        description: Full reviewed upstream commit SHA (optional preview)
+        required: false
+permissions: {}
+concurrency:
+  group: openclientcheck-update
+  cancel-in-progress: false
+jobs:
+  plan:
+    if: github.repository != 'andylee830914/openclientcheck' && github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      target: ${{ steps.sync.outputs.target }}
+      base: ${{ steps.sync.outputs.base }}
+      release: ${{ steps.sync.outputs.release }}
+      head: ${{ steps.sync.outputs.head }}
+      changed: ${{ steps.sync.outputs.changed }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - id: sync
+        env:
+          RELEASE: ${{ inputs.release }}
+          BASE: ${{ inputs.initial_base }}
+          PREVIEW: ${{ inputs.preview_commit }}
+        run: |
+          args=(--release "$RELEASE" --github-output)
+          if [[ -n "$BASE" ]]; then args+=(--initial-base "$BASE"); fi
+          if [[ -n "$PREVIEW" ]]; then args+=(--preview-commit "$PREVIEW"); fi
+          node scripts/sync-upstream.js "${args[@]}"
+      - if: steps.sync.outputs.changed == 'true'
+        run: |
+          npm ci
+          npm run build
+          npm run typecheck
+          npm run deploy -- --dry-run
+          npm run admin:build
+        env:
+          WORKERS_CI: "1"
+          WRANGLER_SEND_METRICS: "false"
+      - if: steps.sync.outputs.changed == 'true'
+        env:
+          TARGET: ${{ steps.sync.outputs.target }}
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/occ-upstream" "$TARGET"
+          cd "$RUNNER_TEMP/occ-upstream"
+          npm ci
+          npm test
+  open-pr:
+    needs: plan
+    if: needs.plan.outputs.changed == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.plan.outputs.head }}
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - env:
+          TARGET: ${{ needs.plan.outputs.target }}
+          BASE: ${{ needs.plan.outputs.base }}
+          RELEASE: ${{ needs.plan.outputs.release }}
+          HEAD_SHA: ${{ needs.plan.outputs.head }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$(git ls-remote origin "refs/heads/$DEFAULT_BRANCH" | cut -f1)" == "$HEAD_SHA" ]] || { echo "Default branch moved; rerun the workflow."; exit 1; }
+          branch="openclientcheck/update-${TARGET:0:12}"
+          existing=$(gh pr list --head "$branch" --state open --json url --jq '.[0].url // ""')
+          if [[ -n "$existing" ]]; then echo "$existing"; exit 0; fi
+          if [[ -n "$(git ls-remote --heads origin "$branch")" ]]; then
+            echo "Update branch already exists; review it before retrying."
+            exit 1
+          fi
+          # Run only the updater already present at the reviewed deployment HEAD.
+          node scripts/sync-upstream.js --initial-base "$BASE" --resolved-commit "$TARGET" --resolved-release "$RELEASE"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git switch -c "$branch"
+          label="${RELEASE:-preview ${TARGET:0:12}}"
+          git commit -m "chore: update OpenClientCheck to $label"
+          git push origin "$branch"
+          gh pr create --base "$DEFAULT_BRANCH" --head "$branch" --title "Update OpenClientCheck to $label" --body "$(printf 'Upstream: https://github.com/andylee830914/openclientcheck/commit/%s\n\nVerified the upstream tests and installation build. Review application configuration, pending database migrations and release notes before merging. No production secrets are changed by this PR; merging may trigger your configured deployments.' "$TARGET")"
