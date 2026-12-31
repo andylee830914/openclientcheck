@@ -49,6 +49,9 @@ jobs:
           PAGES_URL: ${{ steps.pages.outputs.base_url }}
         run: |
           test -n "$PAGES_URL"
+          # Pages may report HTTP for an inherited custom domain even when
+          # the public site redirects to HTTPS. Publish HTTPS sitemap URLs.
+          PAGES_URL="${PAGES_URL/#http:/https:}"
           printf 'DOCS_SITE_URL=%s\n' "$PAGES_URL" >> "$GITHUB_ENV"
       - run: npm ci
       - run: npm run build
