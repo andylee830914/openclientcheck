@@ -1,6 +1,7 @@
 ---
 title: "Admin console"
 description: "Install a separate, Access-protected administration Worker."
+slug: "deploy/admin"
 ---
 
 ## Guided installation
@@ -96,4 +97,30 @@ redeployment, not an Admin API token. The special
 `--dry-run` option builds and checks the deployment locally without publishing
 or applying a migration. Keep a secure backup of your deployment configuration.
 
-For manual key rotation or a managed signing ring, see [key rotation](/deploy/keys/).
+For manual key rotation or a managed signing ring, see [key rotation](keys.md).
+
+
+## Manual installation
+
+1. Create a Cloudflare Access self-hosted application covering the entire admin
+   hostname, with an allow policy limited to administrators. Configure an
+   admin-only custom domain in deploy/wrangler.admin.json, for example
+   `"routes":[{"pattern":"admin.example.com","custom_domain":true}]`.
+   Keep workers.dev and preview URLs disabled. Use a separate hostname from
+   the public issuer and exclude this admin domain from the issuer allowlist.
+2. Fill in ACCESS_ISSUER (https://TEAM.cloudflareaccess.com without trailing slash),
+   ACCESS_AUD (the Access application's audience tag) and CF_ACCOUNT_ID.
+   The Worker verifies Access JWTs before serving assets or APIs. Every admitted
+   user can change preferences when the optional KV binding is present.
+3. Run `npm run admin:deploy`. Only when opting into Analytics, set the dedicated
+   account-scoped Analytics Read secret via
+   `npx wrangler secret put CF_ANALYTICS_TOKEN -c deploy/wrangler.admin.json`.
+   Never add this credential to Vite, the issuer or a tracked config.
+   Use one openclientcheck_events dataset per installation. If renamed, change
+   the static dataset in apps/admin/worker.js and scripts/report.js together.
+4. Confirm anonymous access is denied and the permitted admin sees real data.
+   The dashboard groups sampled results over 1 hour, 24 hours or 7 days.
+   No demo fallback appears in production. Empty data may mean no events.
+   Only the optional D1 registry controls app enrollment. Signing keys are offline-managed by default.
+
+For optional Analytics Engine and shared KV controls, see [security metrics](metrics.md).

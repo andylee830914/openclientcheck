@@ -1,6 +1,7 @@
 ---
 title: "Attestation providers"
 description: "Choose Turnstile or a trusted private custom verification service."
+slug: "sdk/providers"
 ---
 
 The issuer selects the provider. Production defaults to Turnstile. Managed

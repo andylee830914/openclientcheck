@@ -1,6 +1,7 @@
 ---
 title: "Issuer HTTP API"
 description: "Inspect the public endpoints and understand response and error handling."
+slug: "reference/api"
 ---
 
 Use the SDK for ordinary browser integration. The following interface describes the issuer protocol for diagnostic and custom integrations.
@@ -45,4 +46,4 @@ The returned token is opaque to application code. Do not publish, log or put pro
 | 429 | Rate limit reached | Honor Retry-After and SDK cooldown |
 | 503 | Configuration or provider unavailable | Retry with backoff; do not bypass verification |
 
-The SDK coalesces concurrent regular requests, caches reusable tokens and respects cooldown. Use [limited-use tokens](/sdk/limited-use/) rather than a regular exchange for action-bound replay protection.
+The SDK coalesces concurrent regular requests, caches reusable tokens and respects cooldown. Use [limited-use tokens](../guides/sdk/limited-use.md) rather than a regular exchange for action-bound replay protection.

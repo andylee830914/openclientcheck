@@ -1,6 +1,7 @@
 ---
 title: "Deploy to Cloudflare"
 description: "Provision the public managed issuer and its dedicated D1 registry."
+slug: "deploy/managed"
 ---
 
 ## Managed installation
@@ -59,12 +60,12 @@ policy and debug settings. Do not edit the initial app ID to enroll another app.
 
 The optional Kumo admin Worker uses the same D1 database but remains separate
 and protected by Cloudflare Access. Follow
-[Admin installation](/deploy/admin/); it reuses the new DB
+[Admin installation](admin.md); it reuses the new DB
 binding and leaves analytics disabled. The public issuer never serves the admin UI.
 
 See [Cloudflare's deploy-button documentation](https://developers.cloudflare.com/workers/platform/deploy-buttons/).
 The private source repository cannot provide a public deploy button; use the
-[isolated staging guide](/deploy/staging/) until release review is complete.
+[isolated staging guide](staging.md) until release review is complete.
 
 ## Use a custom issuer domain
 
@@ -103,3 +104,34 @@ See [Custom Domains](https://developers.cloudflare.com/workers/configuration/rou
 for zone permissions and route setup. If Workers Builds cannot apply native
 migrations, ensure its existing deployment token can write the provisioned D1
 database; do not grant Access API editing rights to the issuer pipeline.
+
+
+## Upgrade an existing single-app issuer
+
+The deploy button already provisions the registry. Without a DB binding the
+original single-app setup still works. For a manual upgrade of an existing
+single-app issuer:
+
+1. Create a dedicated D1 database. Add the same top-level
+   `"d1_databases":[{"binding":"DB","database_name":"openclientcheck","database_id":"YOUR_ID","migrations_dir":"migrations/registry"}]`
+   to the manual issuer config under `deploy/` and `deploy/wrangler.admin.json`.
+   The root button configuration uses `deploy/migrations/registry` instead.
+   Run `npx wrangler d1 migrations apply DB --remote -c deploy/wrangler.admin.json`.
+2. Deploy the Access-protected admin first. Only grant access to trusted
+   operators. Register the existing APP_ID and origins before switching
+   the issuer. Store a JSON string in the issuer's APP_CREDENTIALS secret,
+   keyed by App ID, for example
+   `{"viewer":{"siteKey":"PUBLIC","secret":"PRIVATE"}}`.
+   Use a dedicated Turnstile widget per app. No provider secret goes to D1.
+3. Deploy the issuer. DB becomes authoritative with no fallback to an
+   unregistered app. APP_ID selects the default for older clients.
+   Use /?appId=viewer for the demo or /config?appId=viewer and
+   /protected?appId=viewer. The SDK adds appId to /exchange.
+   API backends must pin the intended audience independently of client input.
+   The dashboard can filter newly recorded events by app. Disabling an app stops new issuance,
+   not offline verification of already issued tokens.
+4. Optionally set isTokenAutoRefreshEnabled to true on createClientCheck.
+   After the first successful getToken the SDK refreshes around half the lifetime with jitter.
+   Call stop() on teardown. A failed background attempt may retry with bounded backoff while an existing token remains valid.
+
+For the native migration and configuration details, see [configuration reference](../../reference/configuration.md).

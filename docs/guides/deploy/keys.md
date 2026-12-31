@@ -1,6 +1,7 @@
 ---
 title: "Signing key rotation"
 description: "Rotate keys while preserving token verification during the transition."
+slug: "deploy/keys"
 ---
 
 ## Manual rotation

@@ -9,12 +9,13 @@
     "preview": "astro preview",
     "typecheck": "astro check",
     "lint:docs": "nimbus-docs lint",
-    "lint:docs:fix": "nimbus-docs lint --fix",
     "deploy:check": "node scripts/check-deploy.mjs",
     "deploy:dry-run": "wrangler deploy --config wrangler.jsonc --dry-run",
     "predeploy": "npm run deploy:check && npm run build",
     "deploy": "wrangler deploy --config wrangler.jsonc",
-    "test": "node scripts/check-static.mjs"
+    "test": "node scripts/check-static.mjs",
+    "sync:docs": "node scripts/sync-docs.mjs",
+    "prelint:docs": "npm run sync:docs"
   },
   "dependencies": {
     "@cloudflare/nimbus-docs": "^0.21.0",

@@ -1,0 +1,73 @@
+---
+title: "Optional security metrics"
+description: "Enable aggregate reporting and shared controls only if required."
+slug: "deploy/metrics"
+---
+
+Read [privacy responsibilities](../../reference/privacy.md) first. The default wrangler.json has no dataset.
+To opt in, align the Worker name and other settings in deploy/wrangler.metrics.json
+with your deployment. Run `npm run deploy -- --dry-run -c deploy/wrangler.metrics.json`
+and then `npm run deploy -- -c deploy/wrangler.metrics.json`. Use one dedicated dataset
+per app/environment. Adjust the table name in scripts/report.js if you rename the dataset.
+
+For an API in a separate Worker in the same account use the server SDK.
+Add the same analytics_engine_datasets and METRICS_ENABLED settings to that
+Worker's config. Use a fixed route number (1–99) per handler. Reserve 1 for
+the demo. Never derive these numbers from a URL or identity.
+
+```js
+import { apiCheck } from "@openclientcheck/server";
+import { verifier } from "@openclientcheck/server";
+const verify = verifier("https://check.example.com", "demo-web");
+export default {
+  async fetch(request, env) {
+    const check = apiCheck(verify, env, {
+      mode: "enforce",
+      route: 2,
+      origins: ["https://app.example.com"],
+    });
+    const decision = await check(request);
+    if (!decision.allow) return new Response(null, { status: 401 });
+    // Run authentication and resource authorization separately.
+    return Response.json({ ok: true });
+  },
+};
+```
+
+Handle CORS preflights before checking. Monitor mode deliberately allows
+unverified requests and returns null claims on failure. Use it only where
+existing protection remains in place. The demo follows its configured regular verification mode.
+Off Cloudflare, use the verifier independently or implement a synchronous
+METRICS.writeDataPoint adapter for a trusted server-side collector.
+No public collector or automatic remote upload is included.
+
+Run `npm run report` on a trusted admin machine with CF_ACCOUNT_ID and
+CF_ANALYTICS_TOKEN (Account Analytics Read, restricted to this account)
+in the environment. Do not ship these credentials to the browser or Workers.
+The SQL report estimates the last 24 hours with SUM(_sample_interval).
+Issuer success counts issued tokens over exchange attempts, including
+malformed and rate-limited requests. API success counts verified proofs over
+checks, even in monitor mode. Neither measures unique people. Writes are
+best effort. A missing dataset before the first write can cause query errors.
+
+## Optional shared controls
+
+No KV is required to view statistics. To enable editing, provision a dedicated
+KV namespace and add the same top-level entry to deploy/wrangler.admin.json and
+deploy/wrangler.metrics.json, replacing the ID.
+
+```json
+"kv_namespaces": [{"binding":"SETTINGS","id":"YOUR_NAMESPACE_ID"}]
+```
+
+Deploy the issuer with the metrics config and the admin separately. With
+SETTINGS bound, an absent preference or read error disables collection.
+An explicit save overrides static metrics flags. Workers KV is eventually
+consistent. Allow time for changes to propagate. Reads add cost and latency
+to the issuer's exchange, config and protected endpoints. For external
+API Workers import `withSettings` from `@openclientcheck/server` and pass
+`await withSettings(env)` instead of env into apiCheck on each request.
+A METRICS binding is still needed to write. Switching off collection does
+not delete existing events. Remove SETTINGS only after setting the static
+flags to the desired values.
+
