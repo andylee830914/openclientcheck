@@ -107,7 +107,7 @@ export async function handler(request) {
 
 ## Documentation
 
-The [Nimbus documentation site](apps/docs/README.md) provides an independently deployable user guide, with searchable static pages and Markdown for agents.
+The [Nimbus documentation site](apps/docs/README.md) is a static GitHub Pages site with searchable guides and Markdown for agents.
 
 - [User guides and reference](docs/README.md)
 - [Deployment](docs/guides/deploy/managed.md) and [isolated staging](docs/guides/deploy/staging.md)
