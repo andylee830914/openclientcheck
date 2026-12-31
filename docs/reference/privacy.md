@@ -65,7 +65,7 @@ addresses. Keep deployment-specific configuration private and review the
 list regularly. Database backups may contain earlier encrypted key states.
 
 Managed metrics use an installation-local random app label in blob6 for managed apps
-when metrics are enabled. It identifies the registered app, not an attendee.
+when metrics are enabled. It identifies the registered app, not an individual user.
 No action string or ticket identifier is written to Analytics Engine.
 A consumed one-time token stores only its random JTI and expiry in DB.
 The 60-second credential is single-use. Purge expired receipts after a
