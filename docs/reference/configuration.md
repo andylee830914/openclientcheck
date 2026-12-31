@@ -6,13 +6,13 @@ slug: "reference/configuration"
 
 ## Deployment modes
 
-| Feature                          | Single-app                | Managed apps                                          |
-| -------------------------------- | ------------------------- | ----------------------------------------------------- |
-| Issuer config                    | deploy/wrangler.simple.json      | wrangler.json (button) or deploy/wrangler.apps.json (manual) |
-| App configuration                | Worker vars and Secrets   | Kumo and D1                                           |
-| Regular JWT verification         | Local                     | Local or current policy lookup                        |
-| Limited-use tokens, debug tokens | Unavailable               | Requires DB                                           |
-| Managed signing keys             | Optional dedicated KEY_DB | Optional dedicated KEY_DB                             |
+| Feature                          | Single-app                  | Managed apps                                                     |
+| -------------------------------- | --------------------------- | ---------------------------------------------------------------- |
+| Issuer config                    | deploy/wrangler.simple.json | wrangler.json (button) or deploy/wrangler.apps.json (manual)     |
+| App configuration                | Worker vars and Secrets     | Kumo and D1                                                      |
+| Regular JWT verification         | Local                       | Local or current policy lookup                                   |
+| Limited-use tokens, debug tokens | Unavailable                 | Requires DB                                                      |
+| Managed signing keys             | Optional dedicated KEY_DB   | Included with Deploy to Cloudflare; optional for manual installs |
 
 **Single-app mode.** Configure TOKEN_TTL_SECONDS (120–3600, default 1800),
 AUTO_REFRESH (default false), RATE_PROFILE (low, standard, high, very_high or

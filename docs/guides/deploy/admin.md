@@ -14,7 +14,7 @@ unprovisioned upstream template), after the issuer has been deployed:
 ```sh
 npm ci
 npx wrangler login
-npm run admin:setup
+npm run admin:setup -- --key-operators you@example.com
 ```
 
 The plan reads the actual issuer's configured D1 binding and derives a distinct
@@ -24,14 +24,17 @@ Review the Worker name, origin and database; check that the name is unused in
 your account. To deploy:
 
 ```sh
-npm run admin:setup -- --apply
+npm run admin:setup -- --key-operators you@example.com --apply
 ```
 
 The command verifies the registry installation marker with a read-only D1
 query, builds the UI and deploys the separate Worker. It never creates another
 database or applies migrations. Until Access verifier settings are configured,
 every request to the admin is denied, including static assets. No signing
-key, Turnstile secret, key-management service or analytics token is copied.
+key, wrapping secret, Turnstile secret, key database or analytics token is copied.
+For a fresh managed installer, the plan adds a private KEY_ADMIN service binding
+to the issuer. The optional --key-operators list restricts key rotation to
+matching Access-authenticated email addresses. Omitting it disables key operations.
 
 Use `--issuer-config PATH` to target an explicitly selected managed
 configuration (for example the isolated staging config), `--name NAME` for a
@@ -40,8 +43,8 @@ when it is not already specified. For an Admin custom domain, use the same
 options during plan and application:
 
 ```sh
-npm run admin:setup -- --domain check-admin.example.com
-npm run admin:setup -- --domain check-admin.example.com --apply
+npm run admin:setup -- --domain check-admin.example.com --key-operators you@example.com
+npm run admin:setup -- --domain check-admin.example.com --key-operators you@example.com --apply
 ```
 
 If the public issuer itself uses a custom domain and you prefer a workers.dev
@@ -97,8 +100,7 @@ redeployment, not an Admin API token. The special
 `--dry-run` option builds and checks the deployment locally without publishing
 or applying a migration. Keep a secure backup of your deployment configuration.
 
-For manual key rotation or a managed signing ring, see [key rotation](keys.md).
-
+For rotation and adoption of older static installations, see [key rotation](keys.md).
 
 ## Manual installation
 

@@ -17,6 +17,7 @@ import {
   customHostname,
   installationAccount,
   managedDatabase,
+  usesManagedInstaller,
   workerName,
 } from "./install-config.js";
 import { accessValues, discoverAccess } from "./access-discovery.js";
@@ -43,6 +44,18 @@ export function createAdminConfig(issuerConfig, options = {}) {
   // Validate the same managed configuration the hosted installer accepts.
   // This is a plan only: no SQL writes, secrets or API calls.
   initialAppSql(issuerConfig);
+  const keyManagement = usesManagedInstaller(issuerConfig);
+  const operators = (options.keyOperators || "")
+    .split(",")
+    .map((s) => s.trim().toLowerCase())
+    .filter(Boolean);
+  if (
+    operators.some((email) => !/^[^\s@,]+@[^\s@,]+\.[^\s@,]+$/.test(email)) ||
+    (!keyManagement && operators.length)
+  )
+    throw Error(
+      "Key operators require a managed signing installer and valid email addresses",
+    );
   const issuer = new URL(configuredOrigin(issuerConfig));
   const name = options.name || issuerConfig.name + "-admin";
   if (!workerName.test(name) || name === issuerConfig.name)
@@ -106,7 +119,21 @@ export function createAdminConfig(issuerConfig, options = {}) {
       ADMIN_ORIGIN: origin,
       CF_ACCOUNT_ID: account || "REPLACE",
       TRAFFIC_LIMITS: trafficMetadata(issuerConfig),
+      ...(keyManagement
+        ? { KEY_OPERATORS: [...new Set(operators)].join(",") }
+        : {}),
     },
+    ...(keyManagement
+      ? {
+          services: [
+            {
+              binding: "KEY_ADMIN",
+              service: issuerConfig.name,
+              entrypoint: "KeyAdmin",
+            },
+          ],
+        }
+      : {}),
     d1_databases: [
       {
         ...managedDatabase(issuerConfig),
@@ -245,6 +272,7 @@ const setupOptions = {
   domain: { type: "string" },
   subdomain: { type: "string" },
   "account-id": { type: "string" },
+  "key-operators": { type: "string" },
   apply: { type: "boolean" },
   "dry-run": { type: "boolean" },
 };
@@ -276,6 +304,7 @@ export async function runAdmin(mode, args) {
       domain: options.domain,
       subdomain: options.subdomain,
       accountId: options["account-id"],
+      keyOperators: options["key-operators"],
       environmentAccount: process.env.CLOUDFLARE_ACCOUNT_ID,
     });
     const file = adminConfigPath(plan.name);
@@ -295,7 +324,11 @@ export async function runAdmin(mode, args) {
         "\nLocal config: " +
         file +
         "\nTraffic profile limits: " +
-        JSON.stringify(config.vars.TRAFFIC_LIMITS),
+        JSON.stringify(config.vars.TRAFFIC_LIMITS) +
+        (config.services
+          ? "\nKey operators: " +
+            (config.vars.KEY_OPERATORS || "(none; rotation disabled)")
+          : ""),
     );
     if (!existing) {
       writeNew(path, config);

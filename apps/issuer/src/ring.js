@@ -40,7 +40,7 @@ async function load(e) {
     revision: row.revision,
   };
 }
-async function store(e, state, rev) {
+async function store(e, state, rev, bootstrap = false) {
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const bytes = await crypto.subtle.encrypt(
     ...(await wrapping(e, rev + 1, iv)),
@@ -52,18 +52,41 @@ async function store(e, state, rev) {
     ? e.KEY_DB.prepare(
         "UPDATE signing_ring SET revision=?,sealed=? WHERE issuer=? AND revision=?",
       ).bind(rev + 1, sealed, e.ISSUER, rev)
-    : e.KEY_DB.prepare(
-        "INSERT OR IGNORE INTO signing_ring (issuer,revision,sealed) VALUES(?,?,?)",
-      ).bind(e.ISSUER, 1, sealed);
+    : bootstrap
+      ? e.KEY_DB.prepare(
+          "INSERT OR IGNORE INTO signing_ring (issuer,revision,sealed) SELECT ?,?,? WHERE NOT EXISTS (SELECT 1 FROM signing_ring_initializations) AND NOT EXISTS (SELECT 1 FROM signing_ring)",
+        ).bind(e.ISSUER, 1, sealed)
+      : e.KEY_DB.prepare(
+          "INSERT OR IGNORE INTO signing_ring (issuer,revision,sealed) VALUES(?,?,?)",
+        ).bind(e.ISSUER, 1, sealed);
   return (await q.run()).meta.changes === 1;
 }
 async function generate() {
   const { privateKey } = await generateKeyPair("ES256", { extractable: true });
   return exportJWK(privateKey);
 }
+// Bootstrap is enabled exclusively by the fresh installer entrypoint. The
+// initialization marker survives deletion of a ring and pins the database to
+// its first issuer. Concurrent first requests can only commit one key.
+async function loadManaged(e) {
+  const existing = await load(e);
+  if (existing || !e.KEY_BOOTSTRAP) return existing;
+  if (e.SIGNING_KEY || e.EXTRA_PUBLIC_KEY)
+    throw Error("Existing keys require the documented adoption flow");
+  const initialized = await e.KEY_DB.prepare(
+    "SELECT issuer FROM signing_ring_initializations LIMIT 1",
+  ).first();
+  if (initialized) {
+    const concurrent = await load(e);
+    if (concurrent) return concurrent;
+    throw Error("Managed ring unavailable; restore the original ring");
+  }
+  await store(e, { active: await generate() }, 0, true);
+  return load(e);
+}
 export async function signingKeys(e) {
   if (e.KEY_MODE === "managed") {
-    const state = await load(e);
+    const state = await loadManaged(e);
     if (!state) throw Error("Managed ring unavailable");
     return { key: state.active, extra: state.next || state.previous };
   }
@@ -81,7 +104,9 @@ export async function command(e, op = "status", revision) {
     e.EXTRA_PUBLIC_KEY
   )
     return { available: false };
-  let ring = await load(e);
+  const ring = e.KEY_MODE === "managed" ? await loadManaged(e) : await load(e);
+  if (e.KEY_MODE === "managed" && !ring)
+    throw Error("Managed ring unavailable");
   const phase = !ring
     ? "empty"
     : ring.next

@@ -8,23 +8,26 @@ slug: "deploy/managed"
 
 Use the README's Deploy to Cloudflare button from the public source repository.
 Cloudflare Workers Builds creates a new repository, Worker and dedicated D1
-database in your own accounts. The default installation supports managed apps
-and limited-use token receipts. No admin Worker or analytics is enabled.
+databases in your own accounts: one for apps and limited-use token receipts,
+one for encrypted signing keys. The issuer generates its initial ES256 key
+automatically and supports managed rotation. No admin Worker or analytics is enabled.
 
-1. Choose an unused Worker name and a **new** D1 database. Determine its exact
-   HTTPS issuer URL, including your existing workers.dev subdomain.
+1. Choose an unused Worker name and **two new, separate** D1 databases (DB
+   and KEY_DB). Determine its exact HTTPS issuer URL, including your existing
+   workers.dev subdomain. If using a custom domain, set it before first use (see below).
 2. Create a new managed [Turnstile widget](https://dash.cloudflare.com/?to=/:account/turnstile)
    restricted to the frontend hostnames (include the issuer hostname for the
    built-in demo). Do not enable pre-clearance or use test keys.
-3. Generate a private ES256 signing key once on your trusted device. Node.js
-   alone is enough; no checkout is needed. In a private directory, run:
+3. Generate a wrapping secret on a trusted device:
 
    ```sh
-   node -e 'const {generateKeyPairSync}=require("node:crypto"); const {writeFileSync}=require("node:fs"); const {privateKey}=generateKeyPairSync("ec",{namedCurve:"prime256v1"}); writeFileSync("openclientcheck-signing-key.json",JSON.stringify(privateKey.export({format:"jwk"})),{mode:0o600,flag:"wx"})'
+   openssl rand -hex 32
    ```
 
-   Keep the file private and back up the key. Copy its JSON into the
-   SIGNING_KEY secret field in step 4. Do not generate a fresh key on redeploy.
+   Save the 64 hexadecimal characters in a trusted secret manager and back
+   them up separately from the key database. Paste them into KEY_WRAP_SECRET.
+   This encrypts the signing keys; it is not a signing key. Never change it on
+   redeploy, commit it, or share it with the admin Worker.
 
 4. On the Cloudflare setup page keep the root build directory and the default
    commands (`npm run build`, `npm run deploy`). Set the three ordinary
@@ -38,17 +41,23 @@ and limited-use token receipts. No admin Worker or analytics is enabled.
    | ORIGINS          | Comma-separated exact HTTPS frontend origins       |
    | SITE_KEY         | Turnstile public site key                          |
    | TURNSTILE_SECRET | Secret of the same widget                          |
-   | SIGNING_KEY      | Private signing JWK JSON                           |
+   | KEY_WRAP_SECRET  | 32 random bytes, encoded as 64 hex characters      |
 
    Include ISSUER in ORIGINS to try the same-origin playground.
 
-5. Workers Builds applies native migrations (including traffic profiles) to the provisioned DB binding and
+5. Workers Builds applies native migrations to both provisioned databases and
    inserts the first app atomically, before deploying the issuer. Initial
    enrollment happens only once. Redeployments preserve existing app settings
    and never recreate deleted or disabled apps. The installer refuses to seed
    a nonempty database without its own installation marker.
-6. Open the issuer URL and try the playground with and without a token. Verify
-   the JWKS and rejection of unlisted origins before allowing real users.
+6. If using a custom issuer domain, complete the domain configuration before
+   requesting a token or opening the JWKS. At the first signing operation or
+   JWKS request, the issuer creates exactly one encrypted ring; simultaneous
+   requests converge on the same key. A missing or unreadable initialized ring
+   fails closed, rather than silently generating a replacement. Verify the
+   JWKS and playground with and without a token before allowing real users.
+7. Follow the [Admin installation](admin.md) to manage apps and rotate keys.
+   The Admin uses a private service binding and never receives KEY_DB or KEY_WRAP_SECRET.
 
 ## Manage additional apps
 
@@ -86,25 +95,26 @@ it in the same deployment repository's `wrangler.json`:
 ```
 
 Merge these fields into your existing config; keep the provisioned D1 UUID,
-other bindings and the signing key unchanged. The managed deploy script
+other bindings and the wrapping secret unchanged. Complete this change
+before the initial ring is generated. The managed deploy script
 requires the exact issuer hostname to match either the configured workers.dev
 Worker or an explicit custom-domain route. It rejects mismatches before any
 D1 write. A zone and permission to attach its custom domain are required.
 Configure the route and update the deployed issuer together; changing
 `ISSUER` alone is not a domain migration.
 
-The first-app enrollment is idempotent. After installation, update allowed
-frontend origins in the Admin console (including the new issuer origin only
-if you want the demo), and update the widget's allowed hostnames. Existing
-tokens and verifiers are pinned to the old issuer URL; update integrations
-before retiring the old endpoint. Do not rotate the signing key just to
-change domain. Do not enable Access on the public issuer.
+The first-app enrollment is idempotent, so changing ORIGINS in the deployment
+config does not rewrite existing app settings. Update allowed frontend origins
+in the Admin console and update the Turnstile widget hostnames. Once the managed
+ring has been initialized, its encryption and identity are pinned to ISSUER.
+Do not change ISSUER on that installation; use a separate installation and
+planned verifier migration for a different origin. Do not enable Access on
+the public issuer.
 
 See [Custom Domains](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/)
 for zone permissions and route setup. If Workers Builds cannot apply native
 migrations, ensure its existing deployment token can write the provisioned D1
 database; do not grant Access API editing rights to the issuer pipeline.
-
 
 ## Upgrade an existing single-app issuer
 

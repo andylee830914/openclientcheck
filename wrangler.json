@@ -1,6 +1,6 @@
 {
   "name": "openclientcheck",
-  "main": "apps/issuer/src/install-worker.js",
+  "main": "apps/issuer/src/install-managed.js",
   "compatibility_date": "2026-06-01",
   "assets": {
     "directory": "apps/issuer/public",
@@ -126,6 +126,12 @@
       "database_name": "openclientcheck-apps",
       "database_id": "00000000-0000-0000-0000-000000000000",
       "migrations_dir": "deploy/migrations/registry"
+    },
+    {
+      "binding": "KEY_DB",
+      "database_name": "openclientcheck-keys",
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "deploy/migrations/keys"
     }
   ],
   "triggers": {

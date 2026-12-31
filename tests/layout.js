@@ -44,6 +44,7 @@ test("every deployment entrypoint and migration directory resolves from its conf
   ]);
   assert.deepEqual(readdirSync(resolve(root, "deploy/migrations/keys")), [
     "0001_ring.sql",
+    "0002_initialization_guard.sql",
   ]);
 });
 test("generated Admin and staging paths target only their designated apps", () => {

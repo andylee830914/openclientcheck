@@ -1,5 +1,19 @@
 import worker from "./worker.js";
 
+export function managedInstallEnv(env) {
+  if (
+    !env.KEY_DB ||
+    !/^[a-f0-9]{64}$/i.test(env.KEY_WRAP_SECRET || "") ||
+    env.KEY_MODE ||
+    env.SIGNING_KEY ||
+    env.EXTRA_PUBLIC_KEY
+  )
+    throw Error(
+      "Fresh managed installer requires a dedicated key database and wrapping secret; use the adoption guide for existing signing keys",
+    );
+  return { ...env, KEY_MODE: "managed", KEY_BOOTSTRAP: true };
+}
+
 export default {
   scheduled: worker.scheduled,
   async fetch(request, env) {

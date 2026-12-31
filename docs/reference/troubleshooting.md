@@ -22,7 +22,7 @@ Verify that Cloudflare Access is enabled for all paths on the independent Admin 
 
 ## Deploy fails
 
-Confirm the selected Worker name matches the config and the chosen Cloudflare account is correct. Managed installs must bind a dedicated D1 registry and apply pending native migrations; existing installations must keep their signing key, database and app configuration. Inspect a dry run before deployment. See [managed deployment](../guides/deploy/managed.md) and [staging](../guides/deploy/staging.md).
+Confirm the selected Worker name matches the config and the chosen Cloudflare account is correct. Button installs must bind two separate D1 databases and apply pending native migrations; existing installations must keep their signing ring, wrapping secret, databases and app configuration. Inspect a dry run before deployment. See [managed deployment](../guides/deploy/managed.md) and [staging](../guides/deploy/staging.md).
 
 ## Report an issue
 

@@ -29,7 +29,16 @@ static config. The UI sends an operation name and the last observed revision.
 The signing Worker generates and encrypts keys and serves public JWKS.
 The console sees public key IDs, phase and earliest next-action time.
 
-### Initial setup
+### Fresh Deploy to Cloudflare installations
+
+The default installer provisions KEY_DB and initializes the encrypted signing
+ring on first use. No SIGNING_KEY is required. Use the JWKS to confirm the
+initial key ID, then install the separate Admin with `--key-operators`.
+The Keys page is ready to stage the next key. Keep the original wrapping
+secret and KEY_DB together; a missing initialized ring or incorrect wrapping
+secret fails closed. Do not change ISSUER after initialization.
+
+### Manual adoption and existing installations
 
 1. Start with deploy/wrangler.managed.json and deploy/wrangler.admin-managed.json.
    Carry over all existing names, custom domains, Access settings and optional
@@ -41,7 +50,7 @@ The console sees public key IDs, phase and earliest next-action time.
 2. Create a **separate** D1 database and set its UUID in KEY_DB on the
    issuer only. Do not bind it to the admin Worker. Apply the separate schema
    with `npx wrangler d1 migrations apply KEY_DB --remote -c deploy/wrangler.managed.json`.
-   No app registry DB is required for key management.
+   No app registry DB is required for manual key management.
 3. Generate a unique wrapping secret (32 cryptographically random bytes as 64
    hex characters) in a trusted secret manager. Back it up separately and set
    KEY_WRAP_SECRET only on the issuer using Workers Secrets. Never put it in

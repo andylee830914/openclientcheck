@@ -33,18 +33,16 @@ function provisioned(name = "openclientcheck-test") {
   };
   config.d1_databases[0].database_id = dbId;
   config.d1_databases[0].database_name = "selected-db";
+  config.d1_databases[1].database_id = "12345678-1234-1234-1234-123456789abd";
   return config;
 }
 test("default Admin has a distinct workers.dev hostname and exactly the installed D1 binding", () => {
   const issuer = provisioned();
   issuer.vars.SIGNING_KEY = "not-for-admin";
   issuer.vars.TURNSTILE_SECRET = "not-for-admin";
-  issuer.d1_databases.push({
-    binding: "KEY_DB",
-    database_id: "other",
-    database_name: "key-ring",
+  const config = createAdminConfig(issuer, {
+    keyOperators: "Ops@example.com,ops@example.com",
   });
-  const config = createAdminConfig(issuer);
   assert.equal(config.name, "openclientcheck-test-admin");
   assert.equal(
     config.vars.ADMIN_ORIGIN,
@@ -63,7 +61,16 @@ test("default Admin has a distinct workers.dev hostname and exactly the installe
     },
   ]);
   assert.ok(!JSON.stringify(config).includes("not-for-admin"));
-  assert.equal(config.services, undefined);
+  assert.deepEqual(config.services, [
+    { binding: "KEY_ADMIN", service: issuer.name, entrypoint: "KeyAdmin" },
+  ]);
+  assert.equal(config.vars.KEY_OPERATORS, "ops@example.com");
+  assert.throws(() => createAdminConfig(issuer, { keyOperators: "invalid" }));
+  assert.ok(!config.d1_databases.some((b) => b.binding === "KEY_DB"));
+  const legacy = structuredClone(issuer);
+  legacy.main = "apps/issuer/src/install-worker.js";
+  legacy.d1_databases.pop();
+  assert.equal(createAdminConfig(legacy).services, undefined);
   assert.equal(config.analytics_engine_datasets, undefined);
   assert.equal(config.vars.ACCESS_AUD, "REPLACE");
   assert.equal(
@@ -78,7 +85,7 @@ test("custom issuer requires a matching explicit custom-domain route, and admin 
   issuer.routes = [{ pattern: "check.example.com", custom_domain: true }];
   issuer.workers_dev = false;
   assert.ok(initialAppSql(issuer).includes("openclientcheck_installation"));
-  assert.equal(deploymentPlan({ WORKERS_CI: "1" }, [], issuer).length, 3);
+  assert.equal(deploymentPlan({ WORKERS_CI: "1" }, [], issuer).length, 4);
   assert.throws(() => createAdminConfig(issuer), /--domain or --subdomain/);
   const admin = createAdminConfig(issuer, {
     domain: "check-admin.example.com",

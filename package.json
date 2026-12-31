@@ -74,11 +74,14 @@
       "TURNSTILE_SECRET": {
         "description": "Private secret of the same Turnstile widget. Never use a test key on a public Worker."
       },
-      "SIGNING_KEY": {
-        "description": "Private P-256 JWK (JSON object). Generate it once locally as described in the deployment guide and store a secure backup. Never commit the private key."
-      },
       "DB": {
         "description": "Create a new dedicated D1 database for the application registry and limited-use token receipts. Do not select an existing production database."
+      },
+      "KEY_WRAP_SECRET": {
+        "description": "Encryption key for the managed signing ring, not a signing key. Generate once with `openssl rand -hex 32`; securely back it up and never change it on redeploy."
+      },
+      "KEY_DB": {
+        "description": "Create a new dedicated D1 database for encrypted managed signing keys. Keep it separate from the application registry."
       }
     }
   },

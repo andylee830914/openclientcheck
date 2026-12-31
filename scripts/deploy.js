@@ -7,12 +7,15 @@ import {
   configuredOrigin,
   httpsOrigin,
   managedDatabase,
+  managedKeyDatabase,
+  usesManagedInstaller,
 } from "./install-config.js";
 
 const configName = "wrangler.json";
 export function initialAppSql(config) {
   const { ISSUER, APP_ID, ORIGINS } = config.vars || {};
   managedDatabase(config);
+  if (usesManagedInstaller(config)) managedKeyDatabase(config);
   trafficMetadata(config);
   if (
     !httpsOrigin(ISSUER) ||
@@ -55,6 +58,19 @@ export function deploymentPlan(env, args = [], config) {
     const seed = initialAppSql(config);
     return [
       ["d1", "migrations", "apply", "DB", "--remote", "-c", configName],
+      ...(usesManagedInstaller(config)
+        ? [
+            [
+              "d1",
+              "migrations",
+              "apply",
+              "KEY_DB",
+              "--remote",
+              "-c",
+              configName,
+            ],
+          ]
+        : []),
       ["d1", "execute", "DB", "--remote", "--command", seed, "-c", configName],
       ["deploy", "-c", configName],
     ];
