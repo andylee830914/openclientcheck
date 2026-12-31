@@ -1,0 +1,4 @@
+# Worker Secrets. Replace every placeholder; do not use test credentials.
+SITE_KEY=REPLACE
+TURNSTILE_SECRET=REPLACE
+SIGNING_KEY=REPLACE

@@ -38,6 +38,7 @@ try {
     const db = new DatabaseSync(":memory:");
     db.exec(readFileSync("migrations/0001_apps.sql", "utf8"));
     db.exec(readFileSync("migrations/0002_policies.sql", "utf8"));
+    db.exec(readFileSync("migrations/0003_installation.sql", "utf8"));
     if (p.seedSql) db.exec(p.seedSql);
     const env = {
       ...p.config.vars,

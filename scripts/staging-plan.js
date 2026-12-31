@@ -3,6 +3,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
+import { initialAppSql } from "./deploy.js";
 
 const labelPattern = /^[a-z0-9](?:[a-z0-9-]{0,17}[a-z0-9])?$/;
 const subdomainPattern = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
@@ -118,12 +119,7 @@ export function stagingPlan({
       : {}),
   };
   const dir = ".edgecheck-staging/" + label + "-" + mode;
-  const seedSql =
-    mode === "managed"
-      ? "INSERT INTO apps(id,origins,enabled,debug,provider,ttl,refresh,mode,rpm,metric_key) VALUES('staging-viewer','" +
-        origin +
-        "',1,0,'turnstile',600,0,'enforce',30,lower(hex(randomblob(12)))) ON CONFLICT(id) DO NOTHING;\n"
-      : null;
+  const seedSql = mode === "managed" ? initialAppSql(config) + "\n" : null;
   const adminConfig = accessIssuer
     ? {
         name: stageBase + label + "-admin",
