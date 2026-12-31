@@ -10,7 +10,13 @@ admin/dist/
 .secrets.tmp
 
 *.tgz
+.openclientcheck-staging/
 .edgecheck-staging/
 staging/dist/
 
+openclientcheck-signing-key.json
 edgecheck-signing-key.json
+
+# Generated, installation-specific Admin configuration
+wrangler.admin.*.local.json
+wrangler.admin.*.local.json.*

@@ -24,10 +24,10 @@ export function verifier(
       audience: appId,
       algorithms: ["ES256"],
       typ: limited
-        ? "edgecheck-limited+jwt"
+        ? "openclientcheck-limited+jwt"
         : expected === "turnstile"
-          ? "edgecheck+jwt"
-          : "edgecheck-" + expected + "+jwt",
+          ? "openclientcheck+jwt"
+          : "openclientcheck-" + expected + "+jwt",
       requiredClaims: ["exp", "iat", "jti", "origin"],
       maxTokenAge: limited ? "60s" : debugOnly ? "120s" : "1h",
     });

@@ -1,11 +1,11 @@
 import worker from "../worker.js";
-import { appGuard } from "@edgecheck/server";
+import { appGuard } from "@openclientcheck/server";
 import { signingKeys } from "../ring.js";
 import { publicKey } from "../keys.js";
 import { createLocalJWKSet } from "jose";
 
 const STAGING_ORIGIN =
-  /^https:\/\/edgecheck-stg-[a-z0-9-]+\.[a-z0-9-]+\.workers\.dev$/;
+  /^https:\/\/openclientcheck-stg-[a-z0-9-]+\.[a-z0-9-]+\.workers\.dev$/;
 
 export default {
   scheduled: worker.scheduled,

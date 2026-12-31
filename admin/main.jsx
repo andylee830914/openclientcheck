@@ -287,7 +287,7 @@ function App() {
       <header>
         <nav>
           <ShieldCheckIcon size={27} weight="fill" color="#2463eb" />
-          EdgeCheck{" "}
+          OpenClientCheck{" "}
           <Badge variant={dev ? "warning" : "outline"}>
             {dev ? "Demo data" : "Admin console"}
           </Badge>

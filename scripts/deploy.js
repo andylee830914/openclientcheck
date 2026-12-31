@@ -2,32 +2,16 @@ import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { resolve } from "node:path";
+import {
+  configuredOrigin,
+  httpsOrigin,
+  managedDatabase,
+} from "./install-config.js";
 
 const configName = "wrangler.json";
-const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
-const unsetId = "00000000-0000-0000-0000-000000000000";
-
-function httpsOrigin(value) {
-  try {
-    const url = new URL(value);
-    return (
-      url.protocol === "https:" &&
-      url.origin === value &&
-      url.hostname !== "replace.example"
-    );
-  } catch {
-    return false;
-  }
-}
-
 export function initialAppSql(config) {
   const { ISSUER, APP_ID, ORIGINS } = config.vars || {};
-  const db = config.d1_databases?.find((binding) => binding.binding === "DB");
-  if (!db || !uuid.test(db.database_id || "") || db.database_id === unsetId) {
-    throw Error(
-      "Cloudflare must provision a dedicated D1 database before deploying",
-    );
-  }
+  managedDatabase(config);
   if (
     !httpsOrigin(ISSUER) ||
     typeof APP_ID !== "string" ||
@@ -39,28 +23,19 @@ export function initialAppSql(config) {
       "Set a real HTTPS issuer, application ID, and frontend origins in the setup page",
     );
   }
-  // The template deploys to workers.dev; a custom domain can be configured
-  // later in a trusted deployment configuration.
-  const url = new URL(ISSUER);
-  if (
-    !/^[a-z0-9-]+\.[a-z0-9-]+\.workers\.dev$/.test(url.hostname) ||
-    url.port ||
-    url.hostname.split(".")[0] !== config.name
-  ) {
-    throw Error("Issuer must match the new Worker's workers.dev hostname");
-  }
+  configuredOrigin(config, ISSUER);
   const origins = [...new Set(ORIGINS.split(",").map((s) => s.trim()))];
   if (!origins.length || origins.length > 99 || !origins.every(httpsOrigin)) {
     throw Error("Enter exact HTTPS origins with no paths or trailing slashes");
   }
   const quote = (value) => "'" + value.replaceAll("'", "''") + "'";
   return (
-    "INSERT INTO edgecheck_installation(id,app_id,origins) " +
+    "INSERT INTO openclientcheck_installation(id,app_id,origins) " +
     "SELECT 1," +
     quote(APP_ID) +
     "," +
     quote(origins.join(",")) +
-    " WHERE NOT EXISTS(SELECT 1 FROM edgecheck_installation WHERE id=1);"
+    " WHERE NOT EXISTS(SELECT 1 FROM openclientcheck_installation WHERE id=1);"
   );
 }
 

@@ -1,5 +1,5 @@
 {
-  "name": "edgecheck",
+  "name": "openclientcheck",
   "private": true,
   "type": "module",
   "version": "0.7.0",
@@ -25,7 +25,9 @@
     "staging:smoke": "node scripts/staging-smoke.js",
     "staging:test:browser": "node test/browser/staging.mjs",
     "build": "npm run sdk:check",
-    "deploy:simple": "node scripts/deploy.js -c wrangler.simple.json"
+    "deploy:simple": "node scripts/deploy.js -c wrangler.simple.json",
+    "admin:setup": "node scripts/admin-install.js setup",
+    "admin:access": "node scripts/admin-install.js access"
   },
   "dependencies": {
     "@cloudflare/kumo": "^2.22.0",
@@ -54,7 +56,7 @@
   "cloudflare": {
     "bindings": {
       "ISSUER": {
-        "description": "Exact HTTPS URL for this Worker, with no trailing slash. Use the new Worker name and your workers.dev subdomain."
+        "description": "Exact HTTPS issuer URL with no trailing slash. Initially use the new Worker's workers.dev URL; a custom hostname requires an exact custom_domain route."
       },
       "APP_ID": {
         "description": "Single application ID, e.g. demo-web."
