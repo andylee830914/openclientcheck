@@ -31,13 +31,15 @@ export async function handle(req, e, auth = authenticate) {
       status,
       headers: { "Cache-Control": "private, no-store" },
     });
+  const url = new URL(req.url);
+  if (e.ADMIN_ORIGIN && url.origin !== e.ADMIN_ORIGIN)
+    return reply({ error: "access" }, 403);
   let identity;
   try {
     identity = await auth(req, e);
   } catch {
     return reply({ error: "access" }, 403);
   }
-  const url = new URL(req.url);
   try {
     if (url.pathname === "/api/keys") {
       if (!e.KEY_ADMIN) return reply({ available: false });
