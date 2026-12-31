@@ -1,6 +1,9 @@
 import type { MiddlewareHandler } from "hono";
-import type { Claims, RequestVerificationOptions } from "@edgecheck/server";
-export type EdgeCheckVariables = { edgecheck: Claims };
-export function edgeCheck(
+import type {
+  Claims,
+  RequestVerificationOptions,
+} from "@openclientcheck/server";
+export type OpenClientCheckVariables = { openclientcheck: Claims };
+export function openClientCheck(
   options: RequestVerificationOptions,
-): MiddlewareHandler<{ Variables: EdgeCheckVariables }>;
+): MiddlewareHandler<{ Variables: OpenClientCheckVariables }>;

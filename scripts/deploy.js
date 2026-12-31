@@ -30,12 +30,12 @@ export function initialAppSql(config) {
   }
   const quote = (value) => "'" + value.replaceAll("'", "''") + "'";
   return (
-    "INSERT INTO edgecheck_installation(id,app_id,origins) " +
+    "INSERT INTO openclientcheck_installation(id,app_id,origins) " +
     "SELECT 1," +
     quote(APP_ID) +
     "," +
     quote(origins.join(",")) +
-    " WHERE NOT EXISTS(SELECT 1 FROM edgecheck_installation WHERE id=1);"
+    " WHERE NOT EXISTS(SELECT 1 FROM openclientcheck_installation WHERE id=1);"
   );
 }
 

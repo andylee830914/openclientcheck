@@ -134,7 +134,7 @@ test("separate apps require separate audiences and missing apps fail closed", as
     Response.json({
       success: true,
       hostname: "viewer.example",
-      action: "edgecheck",
+      action: "openclientcheck",
     }),
   );
   const { token } = await (await call("viewer")).json();
@@ -154,7 +154,7 @@ test("rotation prepublishes, overlaps and retires without leaking private materi
     Response.json({
       success: true,
       hostname: "viewer.example",
-      action: "edgecheck",
+      action: "openclientcheck",
     }),
   );
   const cwd = mkdtempSync(tmpdir() + "/keytest-");
@@ -299,7 +299,7 @@ const validProof = (t) =>
     Response.json({
       success: true,
       hostname: "viewer.example",
-      action: "edgecheck",
+      action: "openclientcheck",
     }),
   );
 test("limited tokens are unique, action bound and consumed once even in monitor mode", async (t) => {

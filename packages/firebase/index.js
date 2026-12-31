@@ -1,12 +1,12 @@
 import { CustomProvider } from "firebase/app-check";
-import { createProofExchange } from "@edgecheck/web";
+import { createProofExchange } from "@openclientcheck/web";
 
 /**
  * Use Firebase's own App Check token cache, refresh and listeners for a
- * dedicated Firebase app instance whose protected APIs verify EdgeCheck JWTs.
+ * dedicated Firebase app instance whose protected APIs verify OpenClientCheck JWTs.
  * These JWTs are not Firebase-issued App Check tokens.
  */
-export class EdgeCheckProvider extends CustomProvider {
+export class OpenClientCheckProvider extends CustomProvider {
   #exchange;
   constructor(options) {
     const exchange = createProofExchange(options);
@@ -18,12 +18,12 @@ export class EdgeCheckProvider extends CustomProvider {
     });
     this.#exchange = exchange;
   }
-  // Firebase's getLimitedUseToken does not carry an EdgeCheck action.
+  // Firebase's getLimitedUseToken does not carry an OpenClientCheck action.
   // Never substitute a reusable JWT for an action-bound limited-use proof.
   async getLimitedUseToken(action) {
     const { token } = await this.#exchange.getLimitedUseToken(action);
     return { token };
   }
 }
-export const getEdgeCheckLimitedUseToken = (provider, action) =>
+export const getOpenClientCheckLimitedUseToken = (provider, action) =>
   provider.getLimitedUseToken(action);

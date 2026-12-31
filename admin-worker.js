@@ -148,7 +148,7 @@ export async function handle(req, e, auth = authenticate) {
         redirect: "error",
         signal: AbortSignal.timeout(12000),
         headers: { Authorization: "Bearer " + e.CF_ANALYTICS_TOKEN },
-        body: `SELECT intDiv(toUInt32(timestamp)-${start},${step}) AS bucket,blob1,blob2,blob3,blob4,SUM(_sample_interval) AS events FROM edgecheck_events WHERE timestamp >= toDateTime(${start}) AND timestamp < toDateTime(${end})${clause} GROUP BY bucket,blob1,blob2,blob3,blob4 FORMAT JSON`,
+        body: `SELECT intDiv(toUInt32(timestamp)-${start},${step}) AS bucket,blob1,blob2,blob3,blob4,SUM(_sample_interval) AS events FROM openclientcheck_events WHERE timestamp >= toDateTime(${start}) AND timestamp < toDateTime(${end})${clause} GROUP BY bucket,blob1,blob2,blob3,blob4 FORMAT JSON`,
       },
     );
     if (!r.ok) throw Error();

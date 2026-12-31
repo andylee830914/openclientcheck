@@ -22,7 +22,7 @@ const dbId = "12345678-1234-1234-1234-123456789abc";
 const accountId = "a".repeat(32);
 const aud = "b".repeat(64);
 const team = "https://example-team.cloudflareaccess.com";
-function provisioned(name = "edgecheck-test") {
+function provisioned(name = "openclientcheck-test") {
   const config = structuredClone(template);
   config.name = name;
   config.account_id = accountId;
@@ -45,10 +45,10 @@ test("default Admin has a distinct workers.dev hostname and exactly the installe
     database_name: "key-ring",
   });
   const config = createAdminConfig(issuer);
-  assert.equal(config.name, "edgecheck-test-admin");
+  assert.equal(config.name, "openclientcheck-test-admin");
   assert.equal(
     config.vars.ADMIN_ORIGIN,
-    "https://edgecheck-test-admin.account.workers.dev",
+    "https://openclientcheck-test-admin.account.workers.dev",
   );
   assert.equal(config.account_id, accountId);
   assert.equal(config.workers_dev, true);
@@ -68,7 +68,7 @@ test("default Admin has a distinct workers.dev hostname and exactly the installe
   assert.equal(config.vars.ACCESS_AUD, "REPLACE");
   assert.equal(
     adminConfigPath(config.name),
-    "wrangler.admin.edgecheck-test-admin.local.json",
+    "wrangler.admin.openclientcheck-test-admin.local.json",
   );
 });
 test("custom issuer requires a matching explicit custom-domain route, and admin is independently pinned", () => {
@@ -77,7 +77,7 @@ test("custom issuer requires a matching explicit custom-domain route, and admin 
   assert.throws(() => initialAppSql(issuer), /custom_domain/);
   issuer.routes = [{ pattern: "check.example.com", custom_domain: true }];
   issuer.workers_dev = false;
-  assert.ok(initialAppSql(issuer).includes("edgecheck_installation"));
+  assert.ok(initialAppSql(issuer).includes("openclientcheck_installation"));
   assert.equal(deploymentPlan({ WORKERS_CI: "1" }, [], issuer).length, 3);
   assert.throws(() => createAdminConfig(issuer), /--domain or --subdomain/);
   const admin = createAdminConfig(issuer, {
@@ -212,12 +212,12 @@ const jwk = {
   alg: "RS256",
   use: "sig",
 };
-const origin = "https://edgecheck-admin.example.com";
+const origin = "https://openclientcheck-admin.example.com";
 const now = () => 1700000000000;
 const claims = {
   auth_domain: "example-team.cloudflareaccess.com",
   type: "match",
-  hostname: "edgecheck-admin.example.com",
+  hostname: "openclientcheck-admin.example.com",
   aud,
   iat: now() / 1000,
 };
@@ -304,7 +304,7 @@ test("missing protection, forged metadata, invalid claims and untrusted domains 
 });
 test("admin:setup entrypoint writes only the named local config when not applied", () => {
   const root = resolve(import.meta.dirname, "..");
-  const name = "edgecheck-test-" + process.pid;
+  const name = "openclientcheck-test-" + process.pid;
   const issuer = provisioned(name);
   const input = resolve(root, "wrangler.admin." + name + ".local.json.input");
   const output = resolve(root, adminConfigPath(name + "-admin"));
@@ -333,7 +333,7 @@ test("admin:setup entrypoint writes only the named local config when not applied
 
 test("an initial --apply creates only a reviewable plan and stops before remote operations", () => {
   const root = resolve(import.meta.dirname, "..");
-  const name = "edgecheck-review-" + process.pid;
+  const name = "openclientcheck-review-" + process.pid;
   const issuer = provisioned(name);
   const input = resolve(root, "wrangler.admin." + name + ".local.json.input");
   const output = resolve(root, adminConfigPath(name + "-admin"));

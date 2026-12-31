@@ -1,5 +1,5 @@
-# @edgecheck/firebase
+# @openclientcheck/firebase
 
-EdgeCheck CustomProvider for the official Firebase App Check JavaScript SDK.
+OpenClientCheck CustomProvider for the official Firebase App Check JavaScript SDK.
 
 Developer preview; not published to npm. See the [SDK integration guide](https://github.com/andylee830914/edgecheck/blob/main/docs/sdk.md).
