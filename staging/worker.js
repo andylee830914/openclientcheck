@@ -1,4 +1,5 @@
 import worker from "../worker.js";
+import { admissionResponse } from "../traffic.js";
 import { appGuard } from "@openclientcheck/server";
 import { signingKeys } from "../ring.js";
 import { publicKey } from "../keys.js";
@@ -42,8 +43,7 @@ export default {
       }
       if (!decision)
         return new Response("Staging rate limit unavailable", { status: 503 });
-      if (!decision.success)
-        return new Response("Staging rate limit exceeded", { status: 429 });
+      if (!decision.success) return admissionResponse(request, 429);
     }
     if (url.pathname === "/staging/info") {
       if (request.method !== "GET") return new Response(null, { status: 405 });

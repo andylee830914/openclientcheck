@@ -113,6 +113,30 @@ function issuerOrigin(value) {
   return url.origin;
 }
 
+/** A retryable exchange failure. The SDK does not re-use a spent proof. */
+export class ClientCheckRetryError extends Error {
+  constructor(status, retryAfterMs) {
+    super(
+      status === 429
+        ? "Exchange rate limited"
+        : "Exchange temporarily unavailable",
+    );
+    this.name = "ClientCheckRetryError";
+    this.status = status;
+    this.retryAfterMs = retryAfterMs;
+  }
+}
+function retryDelay(response, fallback) {
+  const value = response?.headers.get("Retry-After");
+  if (!value) return fallback;
+  const seconds = /^\d+$/.test(value)
+    ? Number(value) * 1000
+    : Date.parse(value) - Date.now();
+  return Number.isFinite(seconds) && seconds >= 0
+    ? Math.max(fallback, seconds)
+    : fallback;
+}
+
 /** Uncached token exchange; callers own the token lifecycle. */
 export function createProofExchange({
   issuer = globalThis.location?.origin,
@@ -130,7 +154,43 @@ export function createProofExchange({
     throw Error("Unknown provider");
   if (provider === "custom" && !debugToken && typeof challenge !== "function")
     throw Error("Configure a custom challenge");
-  let config;
+  let config,
+    reloadConfig = false;
+  let blockedUntil = 0,
+    blockedStatus = 503,
+    failures = 0;
+  function ready() {
+    if (Date.now() < blockedUntil)
+      throw new ClientCheckRetryError(blockedStatus, blockedUntil - Date.now());
+  }
+  function block(status, response) {
+    const fallback =
+      status === 429
+        ? 60000
+        : Math.min(60000, 5000 * 2 ** Math.min(failures++, 4));
+    const delay = retryDelay(response, fallback);
+    blockedUntil = Math.max(
+      blockedUntil,
+      Date.now() + delay + Math.random() * Math.min(15000, delay * 0.25),
+    );
+    blockedStatus = status;
+    return new ClientCheckRetryError(
+      status,
+      Math.ceil(blockedUntil - Date.now()),
+    );
+  }
+  async function fetchProof(url, init) {
+    ready();
+    let response;
+    try {
+      response = await fetch(url, init);
+    } catch {
+      throw block(503);
+    }
+    if (response.status === 429 || response.status >= 500)
+      throw block(response.status, response);
+    return response;
+  }
   let widgetQueue = Promise.resolve();
 
   async function settings() {
@@ -138,10 +198,10 @@ export function createProofExchange({
       return { siteKey, provider: provider ?? "turnstile" };
     if (!config) {
       config = (async () => {
-        const res = await fetch(
+        const res = await fetchProof(
           origin + "/config?appId=" + encodeURIComponent(appId),
           {
-            cache: "no-store",
+            cache: reloadConfig ? "reload" : "default",
             credentials: "omit",
             redirect: "error",
             signal: AbortSignal.timeout(12000),
@@ -157,6 +217,7 @@ export function createProofExchange({
           !data.siteKey
         )
           throw Error("Configure the app provider and challenge");
+        reloadConfig = false;
         return { siteKey: data.siteKey, provider: data.provider };
       })().catch((error) => {
         config = undefined;
@@ -172,6 +233,7 @@ export function createProofExchange({
       (debugToken || typeof action !== "string" || !actionPattern.test(action))
     )
       throw Error("Invalid limited-use action");
+    ready();
     const cfg = await settings();
     let response;
     if (debugToken) response = "debug";
@@ -179,16 +241,17 @@ export function createProofExchange({
     else {
       // Each invocation gets a fresh widget proof, without competing renders
       // when concurrent regular and limited-use requests share a container.
-      const next = widgetQueue.then(() =>
-        renderChallenge(cfg.siteKey, container),
-      );
+      const next = widgetQueue.then(() => {
+        ready();
+        return renderChallenge(cfg.siteKey, container);
+      });
       widgetQueue = next.catch(() => {});
       response = await next;
     }
     if (typeof response !== "string" || !response)
       throw Error("Challenge returned no proof");
     const start = Date.now();
-    const res = await fetch(
+    const res = await fetchProof(
       origin + "/exchange?appId=" + encodeURIComponent(appId),
       {
         method: "POST",
@@ -206,7 +269,14 @@ export function createProofExchange({
         signal: AbortSignal.timeout(12000),
       },
     );
-    if (!res.ok) throw Error("Exchange failed (" + res.status + ")");
+    if (!res.ok) {
+      // A changed widget may require fresh public configuration on the next attempt.
+      if (res.status === 403) {
+        config = undefined;
+        reloadConfig = true;
+      }
+      throw Error("Exchange failed (" + res.status + ")");
+    }
     const data = await res.json();
     const max = action !== undefined ? 60 : debugToken ? 120 : 3600;
     if (
@@ -220,6 +290,7 @@ export function createProofExchange({
     const expireTimeMillis = start + data.expiresIn * 1000;
     if (expireTimeMillis <= Date.now())
       throw Error("Token expired during exchange");
+    failures = 0;
     return {
       token: data.token,
       expireTimeMillis,
@@ -241,18 +312,40 @@ export function createClientCheck(options) {
   let refresh,
     cached,
     until = 0,
+    expires = 0,
+    backgroundRetries = 0,
     pending,
     stopped = false;
+  function schedule(delay) {
+    clearTimeout(refresh);
+    if (stopped) return;
+    refresh = setTimeout(
+      async () => {
+        try {
+          await client.getToken(true);
+        } catch (error) {
+          if (
+            error instanceof ClientCheckRetryError &&
+            ++backgroundRetries <= 3 &&
+            Date.now() + error.retryAfterMs < expires
+          )
+            schedule(error.retryAfterMs);
+        }
+      },
+      Math.max(0, delay),
+    );
+  }
   async function renew() {
     const result = await exchange.getToken();
     cached = result.token;
-    until = result.expireTimeMillis - 60000;
+    expires = result.expireTimeMillis;
+    // Avoid needless re-exchanges of short tokens or synchronized renewals.
+    const remaining = Math.max(0, expires - Date.now());
+    until =
+      expires - Math.min(60000, remaining * (0.05 + Math.random() * 0.05));
+    backgroundRetries = 0;
     if (!stopped && (options.isTokenAutoRefreshEnabled ?? result.autoRefresh)) {
-      clearTimeout(refresh);
-      refresh = setTimeout(
-        () => client.getToken(true).catch(() => {}),
-        Math.max(0, (result.expireTimeMillis - Date.now()) / 2),
-      );
+      schedule(remaining * (0.45 + Math.random() * 0.1));
     }
     return cached;
   }
@@ -265,13 +358,23 @@ export function createClientCheck(options) {
       clearTimeout(refresh);
     },
     getToken(force = false) {
-      if (pending) return pending;
       if (!force && cached && Date.now() < until)
         return Promise.resolve(cached);
-      pending = renew().finally(() => {
-        pending = null;
-      });
-      return pending;
+      if (!pending)
+        pending = renew().finally(() => {
+          pending = null;
+        });
+      return force
+        ? pending
+        : pending.catch((error) => {
+            if (
+              error instanceof ClientCheckRetryError &&
+              cached &&
+              Date.now() < expires
+            )
+              return cached;
+            throw error;
+          });
     },
   };
   return client;

@@ -7,9 +7,34 @@ import { withSettings } from "./metrics.js";
 import { record, apiCheck } from "./metrics.js";
 import { SignJWT, importJWK, createLocalJWKSet } from "jose";
 import { verifier } from "./verify.js";
+import { DEFAULT_TTL } from "./policy.js";
+import { admitIngress, admitExchange, admissionResponse } from "./traffic.js";
 
 const local = "http://localhost:8787";
-const ttl = 600;
+const ttl = DEFAULT_TTL;
+const apiPaths = new Set([
+  "/exchange",
+  "/protected",
+  "/config",
+  "/.well-known/jwks.json",
+]);
+// Cache only the derived in-isolate key material, never a stale key-ring lookup.
+let currentKeyset;
+async function keyset(env) {
+  const { key, extra } = await signingKeys(env);
+  const identity = JSON.stringify([env.ISSUER, key, extra]);
+  if (currentKeyset?.identity === identity) return currentKeyset;
+  const primary = await publicKey(key);
+  const jwks = { keys: [primary] };
+  if (extra) jwks.keys.push(await publicKey(extra));
+  const entry = { identity, key, kid: primary.kid, jwks, imported: null };
+  currentKeyset = entry;
+  return entry;
+}
+async function signingKey(entry) {
+  if (!entry.imported) entry.imported = await importJWK(entry.key, "ES256");
+  return entry.imported;
+}
 async function readProof(req) {
   if (Number(req.headers.get("Content-Length")) > 4096) return undefined;
   if (!req.body) return null;
@@ -39,16 +64,10 @@ export default {
     await cleanup(env);
   },
   async fetch(req, env) {
-    if (
-      ["/exchange", "/protected", "/config"].includes(new URL(req.url).pathname)
-    )
-      env = await withSettings(env);
     try {
       return await route(req, env);
     } catch {
-      if (new URL(req.url).pathname === "/exchange" && req.method !== "OPTIONS")
-        record(env, "issuer", "unavailable");
-      return Response.json({ error: "unavailable" }, { status: 503 });
+      return admissionResponse(req, 503);
     }
   },
 };
@@ -62,31 +81,74 @@ async function route(req, e) {
     (url.origin !== local && url.protocol !== "https:")
   )
     return Response.json({ error: "configuration" }, { status: 503 });
-  if (
-    !["/exchange", "/protected", "/config", "/.well-known/jwks.json"].includes(
-      path,
-    )
-  )
+  if (!(await admitIngress(e, req))) return admissionResponse(req, 429);
+  if (!apiPaths.has(path)) {
+    if (req.method !== "GET" && req.method !== "HEAD")
+      return admissionResponse(req, 404, "not_found");
     return e.ASSETS.fetch(req);
-  async function keyset(env) {
-    const { key, extra } = await signingKeys(env);
-    const primary = await publicKey(key),
-      kid = primary.kid;
-    const jwks = { keys: [primary] };
-    if (extra) jwks.keys.push(await publicKey(extra));
-    return { key, kid, jwks };
+  }
+  // Reject malformed exchanges before reading the app registry or calling a provider.
+  if (origin) {
+    try {
+      const u = new URL(origin);
+      if (
+        origin.length > 400 ||
+        u.origin !== origin ||
+        !(
+          u.protocol === "https:" ||
+          (u.protocol === "http:" &&
+            ["localhost", "127.0.0.1"].includes(u.hostname))
+        )
+      )
+        return admissionResponse(req, 403, "origin");
+    } catch {
+      return admissionResponse(req, 403, "origin");
+    }
+  }
+  let body;
+  const appId = url.searchParams.get("appId") ?? e.APP_ID;
+  if (
+    path !== "/.well-known/jwks.json" &&
+    !/^[a-z0-9][a-z0-9_-]{0,62}$/.test(appId ?? "")
+  )
+    return admissionResponse(req, 403, "app");
+  if (path === "/exchange" && req.method !== "OPTIONS") {
+    if (req.method !== "POST") return admissionResponse(req, 405, "method");
+    if (
+      !origin ||
+      !req.headers.get("Content-Type")?.startsWith("application/json")
+    )
+      return admissionResponse(req, 400, "invalid_request");
+    body = await readProof(req);
+    if (body === undefined) return admissionResponse(req, 413, "size");
+    if (
+      body?.appId !== appId ||
+      typeof body?.response !== "string" ||
+      !body.response ||
+      body.response.length > 2048
+    )
+      return admissionResponse(req, 400, "invalid_request");
+  } else if (
+    path !== "/exchange" &&
+    req.method !== "GET" &&
+    req.method !== "OPTIONS"
+  ) {
+    return admissionResponse(req, 405, "method");
   }
   if (path === "/.well-known/jwks.json")
     return Response.json((await keyset(e)).jwks, {
       headers: { "Cache-Control": "public, max-age=300" },
     });
 
-  e = await appFor(e, url.searchParams.get("appId") ?? e.APP_ID);
-  if (!e) return Response.json({ error: "app" }, { status: 403 });
+  e = await appFor(e, appId);
+  if (!e) return admissionResponse(req, 403, "app");
   const allowed = e.ORIGINS.split(",").map((s) => s.trim());
   const headers = { "Cache-Control": "no-store", Vary: "Origin" };
+  // Do not query optional metrics settings on rejected traffic. If KV is bound,
+  // skip telemetry until the deployment preference has been read.
+  let metricsReady = !e.SETTINGS;
   const reply = (body, status = 200) => {
-    if (path === "/exchange" && req.method !== "OPTIONS") {
+    if (metricsReady && path === "/exchange" && req.method !== "OPTIONS") {
       const site =
         e.METRICS_SITES === "true" && status === 200
           ? allowed.indexOf(origin) + 1
@@ -100,6 +162,7 @@ async function route(req, e) {
         site,
       );
     }
+    if (status === 429) headers["Retry-After"] = "60";
     return Response.json(body, { status, headers });
   };
   const provider = e.PROVIDER ?? "turnstile";
@@ -112,10 +175,15 @@ async function route(req, e) {
       "Access-Control-Allow-Origin": origin,
       "Access-Control-Allow-Headers": "Content-Type, X-App-Check",
       "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+      "Access-Control-Expose-Headers": "Retry-After",
+      "Access-Control-Max-Age": "600",
     });
   if (req.method === "OPTIONS")
     return new Response(null, { status: 204, headers });
-  if (path === "/config")
+  if (path === "/config") {
+    e = await withSettings(e);
+    // Public metadata, but keep origin-dependent responses private to the browser.
+    headers["Cache-Control"] = "private, max-age=60";
     return reply({
       siteKey: provider === "turnstile" ? e.SITE_KEY : undefined,
       provider,
@@ -124,7 +192,9 @@ async function route(req, e) {
       ttl: e.TTL ?? ttl,
       metrics: e.METRICS_ENABLED === "true" && !!e.METRICS,
     });
+  }
   if (path === "/protected") {
+    e = await withSettings(e);
     const { jwks } = await keyset(e);
     const check = apiCheck(
       verifier(e.ISSUER, e.APP_ID, createLocalJWKSet(jwks), { provider }),
@@ -136,29 +206,10 @@ async function route(req, e) {
     if (!claims) return reply({ error: "unauthorized" }, 401);
     return reply({ verified: true, app: claims.aud, expires: claims.exp });
   }
-  if (req.method !== "POST") return reply({ error: "method" }, 405);
-  if (
-    !origin ||
-    !req.headers.get("Content-Type")?.startsWith("application/json")
-  )
-    return reply({ error: "invalid_request" }, 400);
-  const ip = req.headers.get("CF-Connecting-IP");
-  const limiter =
-    e.RPM === 10 ? e.LIMIT_LOW : e.RPM === 60 ? e.LIMIT_HIGH : e.LIMIT;
-  if (!limiter) return reply({ error: "configuration" }, 503);
-  if (
-    !(await limiter.limit({ key: e.APP_ID + ":" + (ip || "unknown") })).success
-  )
+  if (!(await admitExchange(e, req)))
     return reply({ error: "rate_limit" }, 429);
-  const body = await readProof(req);
-  if (body === undefined) return reply({ error: "size" }, 413);
-  if (
-    body?.appId !== e.APP_ID ||
-    typeof body?.response !== "string" ||
-    !body.response ||
-    body.response.length > 2048
-  )
-    return reply({ error: "invalid_request" }, 400);
+  e = await withSettings(e);
+  metricsReady = true;
   const debug = Object.hasOwn(body, "debugToken");
   if (Object.hasOwn(body, "provider") && body.provider !== provider)
     return reply({ error: "invalid_request" }, 400);
@@ -191,7 +242,8 @@ async function route(req, e) {
           403,
         );
   const lifetime = limited ? 60 : debug ? 120 : (e.TTL ?? ttl);
-  const { key, kid } = await keyset(e);
+  const keys = await keyset(e);
+  const { kid } = keys;
   const token = await new SignJWT({
     origin,
     provider: selected,
@@ -211,7 +263,7 @@ async function route(req, e) {
     .setJti(crypto.randomUUID())
     .setIssuedAt()
     .setExpirationTime(lifetime + "s")
-    .sign(await importJWK(key, "ES256"));
+    .sign(await signingKey(keys));
   return reply({
     token,
     expiresIn: lifetime,

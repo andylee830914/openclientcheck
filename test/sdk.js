@@ -1,3 +1,4 @@
+import { allowLimits } from "./helpers/limit-fixture.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
@@ -37,6 +38,8 @@ async function fixture(t) {
   t.after(() => db.close());
   db.exec(readFileSync("migrations/0001_apps.sql", "utf8"));
   db.exec(readFileSync("migrations/0002_policies.sql", "utf8"));
+  db.exec(readFileSync("migrations/0003_installation.sql", "utf8"));
+  db.exec(readFileSync("migrations/0004_traffic_profiles.sql", "utf8"));
   db.prepare(
     "INSERT INTO apps(id, origins, enabled, debug) VALUES(?,?,1,0)",
   ).run(appId, origin);
@@ -68,7 +71,7 @@ async function fixture(t) {
         (await generateKeyPair("ES256", { extractable: true })).privateKey,
       ),
     ),
-    LIMIT: { limit: async () => ({ success: true }) },
+    ...allowLimits(),
   };
   let exchanges = 0;
   t.mock.method(globalThis, "fetch", async (url, opts) => {
