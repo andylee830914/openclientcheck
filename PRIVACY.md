@@ -65,6 +65,6 @@ when metrics are enabled. It identifies the registered app, not an attendee.
 No action string or ticket identifier is written to Analytics Engine.
 A consumed one-time token stores only its random JTI and expiry in DB.
 The 60-second credential is single-use. Purge expired receipts after a
-five-minute clock margin via the ten-minute cron in wrangler.apps.json.
+five-minute clock margin via the ten-minute cron in deploy/wrangler.apps.json.
 If the job fails, rows persist until cleanup succeeds. Monitor the schedule
 and account for backup retention. Never put personal data in action names.

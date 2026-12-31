@@ -1,9 +1,9 @@
 {
   "name": "openclientcheck",
-  "main": "install-worker.js",
+  "main": "apps/issuer/src/install-worker.js",
   "compatibility_date": "2026-06-01",
   "assets": {
-    "directory": "./public",
+    "directory": "apps/issuer/public",
     "binding": "ASSETS",
     "run_worker_first": [
       "/exchange",
@@ -125,10 +125,12 @@
       "binding": "DB",
       "database_name": "openclientcheck-apps",
       "database_id": "00000000-0000-0000-0000-000000000000",
-      "migrations_dir": "migrations"
+      "migrations_dir": "deploy/migrations/registry"
     }
   ],
   "triggers": {
-    "crons": ["*/10 * * * *"]
+    "crons": [
+      "*/10 * * * *"
+    ]
   }
 }
