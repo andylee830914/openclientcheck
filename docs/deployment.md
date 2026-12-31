@@ -77,8 +77,7 @@ The private source repository cannot provide a public deploy button; use the
 OpenClientCheck uses the new resource names and token identifiers from its first
 deployment. The earlier unpublished preview was not deployed. For development,
 use a fresh local test database and fresh temporary keys rather than reusing
-pre-rename local state. The deployment button points to the current source
-repository until the repository itself is renamed. Never modify an unrelated
+pre-rename local state. Never modify an unrelated
 database or rotate existing production application credentials.
 
 ## Use a custom issuer domain
