@@ -6,7 +6,7 @@ import { chromium } from "playwright";
 // Local demo only. Exercises Kumo rendering and persistence in the Admin UI.
 const server = await createServer({
   root: resolve("apps/admin"),
-  configFile: false,
+  configFile: resolve("apps/admin/vite.config.js"),
   server: { host: "127.0.0.1", port: 5201, strictPort: true },
 });
 await server.listen();
@@ -84,6 +84,107 @@ try {
       "Admin traffic profile selection, save and reflow passed at " +
         viewport.width +
         "px.",
+    );
+  }
+  // Kumo's theme attribute must take precedence over the OS preference.
+  // The grid must not stretch short segmented controls into empty tracks.
+  for (const width of [1280, 390, 320]) {
+    const page = await browser.newPage({
+      viewport: { width, height: 844 },
+      colorScheme: "light",
+    });
+    const errors = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.goto("http://127.0.0.1:5201");
+    const checkTabs = async () => {
+      const layout = await page.evaluate(() =>
+        [...document.querySelectorAll('[role="tablist"]')].map((list) => {
+          const root = list.parentElement;
+          const tabs = [...list.querySelectorAll('[role="tab"]')];
+          const gap = parseFloat(getComputedStyle(list).columnGap) || 0;
+          return {
+            labels: tabs.map((tab) => tab.textContent),
+            width: root.getBoundingClientRect().width,
+            natural:
+              tabs.reduce(
+                (sum, tab) => sum + tab.getBoundingClientRect().width,
+                0,
+              ) +
+              gap * Math.max(0, tabs.length - 1),
+            viewport: innerWidth,
+          };
+        }),
+      );
+      for (const t of layout) {
+        assert.ok(
+          t.width <= t.natural + 4,
+          `Stretched tabs: ${t.labels.join(", ")} (${t.width} > ${t.natural})`,
+        );
+        assert.ok(
+          t.width <= t.viewport,
+          `Tabs exceed viewport: ${t.labels.join(", ")}`,
+        );
+      }
+      assert.equal(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+        true,
+      );
+    };
+    await page.getByRole("tab", { name: "API verification" }).waitFor();
+    await checkTabs();
+    await page.getByRole("tab", { name: "Applications" }).click();
+    const checked = page.getByRole("switch", { name: "Enable app" });
+    const unchecked = page.getByRole("switch", { name: "Allow debug tokens" });
+    await checked.waitFor();
+    await checkTabs();
+    const readSwitch = (el) =>
+      el.evaluate((button) => ({
+        track: getComputedStyle(button).backgroundColor,
+        thumb: getComputedStyle(button.firstElementChild).backgroundColor,
+        ring: getComputedStyle(button).getPropertyValue("--tw-ring-color"),
+      }));
+    const readTheme = async () => [
+      await readSwitch(checked),
+      await readSwitch(unchecked),
+    ];
+    const light = await readTheme();
+    await page.emulateMedia({ colorScheme: "dark" });
+    assert.deepEqual(
+      await readTheme(),
+      light,
+      "Explicit light mode must ignore system dark",
+    );
+    await page.evaluate(() => (document.documentElement.dataset.mode = "dark"));
+    const dark = await readTheme();
+    assert.notDeepEqual(
+      dark,
+      light,
+      "Native Kumo dark theme must differ from light",
+    );
+    await page.emulateMedia({ colorScheme: "light" });
+    assert.deepEqual(
+      await readTheme(),
+      dark,
+      "Explicit dark mode must ignore system light",
+    );
+    await page.evaluate(
+      () => (document.documentElement.dataset.mode = "light"),
+    );
+    assert.deepEqual(await readTheme(), light);
+    await page.getByRole("tab", { name: "Settings" }).click();
+    const metrics = page.getByRole("switch", {
+      name: "Collect verification events",
+    });
+    await metrics.waitFor();
+    const metricsLight = await readSwitch(metrics);
+    await page.emulateMedia({ colorScheme: "dark" });
+    assert.deepEqual(await readSwitch(metrics), metricsLight);
+    assert.deepEqual(errors, []);
+    await page.close();
+    console.log(
+      `Kumo theme consistency and intrinsic tab layout passed at ${width}px.`,
     );
   }
 } finally {

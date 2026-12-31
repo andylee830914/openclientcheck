@@ -12,7 +12,6 @@ import {
   LayerCard,
 } from "@cloudflare/kumo";
 import { ShieldCheckIcon, ArrowClockwiseIcon } from "@phosphor-icons/react";
-import "@cloudflare/kumo/styles/standalone";
 import "./style.css";
 import { summarize } from "./summary.js";
 
@@ -84,6 +83,8 @@ function Stats({ report }) {
   return (
     <>
       <Tabs
+        className="w-fit max-w-full justify-self-start"
+        aria-label="Analytics metric"
         variant="underline"
         tabs={tabs({ api: "API verification", issuer: "Token issuance" })}
         value={stage}
@@ -286,7 +287,11 @@ function App() {
     <>
       <header>
         <nav>
-          <ShieldCheckIcon size={27} weight="fill" color="#2463eb" />
+          <ShieldCheckIcon
+            size={27}
+            weight="fill"
+            color="var(--color-kumo-brand)"
+          />
           OpenClientCheck{" "}
           <Badge variant={dev ? "warning" : "outline"}>
             {dev ? "Demo data" : "Admin console"}
@@ -295,6 +300,8 @@ function App() {
       </header>
       <main>
         <Tabs
+          className="w-fit max-w-full justify-self-start"
+          aria-label="Admin sections"
           variant="segmented"
           tabs={tabs({
             stats: "Analytics",
@@ -318,6 +325,8 @@ function App() {
           <div className="tools">
             {page === "stats" && (
               <Tabs
+                className="w-fit max-w-full justify-self-start"
+                aria-label="Reporting period"
                 tabs={tabs({
                   "1h": "1 hour",
                   "24h": "24 hours",
