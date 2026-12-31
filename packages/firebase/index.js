@@ -18,6 +18,10 @@ export class OpenClientCheckProvider extends CustomProvider {
     });
     this.#exchange = exchange;
   }
+  /** Cancel any pending verification UI. Disable Firebase auto-refresh separately. */
+  stop() {
+    this.#exchange.stop();
+  }
   // Firebase's getLimitedUseToken does not carry an OpenClientCheck action.
   // Never substitute a reusable JWT for an action-bound limited-use proof.
   async getLimitedUseToken(action) {
