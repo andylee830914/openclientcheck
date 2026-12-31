@@ -107,6 +107,8 @@ export async function handler(request) {
 
 ## Documentation
 
+The [Nimbus documentation site](apps/docs/README.md) provides an independently deployable user guide, with searchable static pages and Markdown for agents.
+
 - [Deployment and operations](docs/deployment.md)
 - [Isolated staging validation](docs/staging.md)
 - [SDK integration](docs/sdk.md)
@@ -120,6 +122,7 @@ A valid proof is not user authentication, proof of code integrity, or resource a
 
 - `apps/issuer/`: public verification Worker and demo assets.
 - `apps/admin/`: independent Access-protected Worker and admin UI.
+- `apps/docs/`: static Nimbus documentation website.
 - `packages/`: installable SDK workspaces.
 - `deploy/`: manual deployment templates and D1 migrations.
 - `scripts/`: setup, deployment and maintenance commands.
