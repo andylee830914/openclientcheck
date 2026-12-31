@@ -1,6 +1,7 @@
 ---
 title: "Privacy and deployment responsibilities"
 description: "Review processing, retention and your application's responsibilities before deployment."
+slug: "privacy"
 ---
 
 These controls support a GDPR assessment. They do not establish compliance.

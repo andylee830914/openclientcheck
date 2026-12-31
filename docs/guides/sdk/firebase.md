@@ -1,6 +1,7 @@
 ---
 title: "Firebase App Check adapter"
 description: "Use Firebase's official CustomProvider with an OpenClientCheck issuer."
+slug: "sdk/firebase"
 ---
 
 ## Initialize a dedicated App Check instance
@@ -51,4 +52,4 @@ to persistent SDK use or automatic refresh.
 References: [Firebase web custom provider](https://firebase.google.com/docs/app-check/web/custom-provider),
 [App Check JS API](https://firebase.google.com/docs/reference/js/app-check).
 
-For an existing API that expects `X-Firebase-AppCheck`, configure the server's `headerName` explicitly. Do not accept both headers by default. See [server verification](/sdk/server/).
+For an existing API that expects `X-Firebase-AppCheck`, configure the server's `headerName` explicitly. Do not accept both headers by default. See [server verification](server.md).
