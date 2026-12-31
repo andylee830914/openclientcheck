@@ -6,7 +6,7 @@
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/andylee830914/edgecheck.git",
+    "url": "git+https://github.com/andylee830914/openclientcheck.git",
     "directory": "packages/server"
   },
   "files": [

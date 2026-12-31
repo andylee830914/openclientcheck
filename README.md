@@ -26,7 +26,7 @@ Open **http://localhost:8787**. Try the API with and without a token. Local deve
 
 ## Deploy
 
-[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https%3A%2F%2Fgithub.com%2Fandylee830914%2Fedgecheck)
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https%3A%2F%2Fgithub.com%2Fandylee830914%2Fopenclientcheck)
 
 The button installs the public managed issuer, provisions D1, applies migrations,
 and enrolls the first app. Prepare a Turnstile widget and a signing key first.
