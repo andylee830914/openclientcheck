@@ -28,10 +28,14 @@ Open **http://localhost:8787**. Try the API with and without a token. Local deve
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https%3A%2F%2Fgithub.com%2Fandylee830914%2Fedgecheck)
 
-The button installs the managed issuer, provisions D1, applies migrations, and
-enrolls the first app. Prepare a Turnstile widget and a signing key first.
-For a database-free installation or the optional private admin console, see
-[Deployment and operations](docs/deployment.md#deploy-to-cloudflare-with-the-button).
+The button installs the public managed issuer, provisions D1, applies migrations,
+and enrolls the first app. Prepare a Turnstile widget and a signing key first.
+
+For the optional private admin console, clone your deployment repository and run
+`npm run admin:setup`. It plans a separate Worker using the same D1 registry;
+review the plan before applying it. See
+[Deployment and operations](docs/deployment.md#guided-admin-installation) for
+Access, custom domains, and database-free installations.
 
 ## Integrate
 
