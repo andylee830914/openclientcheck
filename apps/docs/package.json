@@ -11,9 +11,9 @@
     "lint:docs": "nimbus-docs lint",
     "lint:docs:fix": "nimbus-docs lint --fix",
     "deploy:check": "node scripts/check-deploy.mjs",
-    "deploy:dry-run": "wrangler deploy --dry-run",
+    "deploy:dry-run": "wrangler deploy --config wrangler.jsonc --dry-run",
     "predeploy": "npm run deploy:check && npm run build",
-    "deploy": "wrangler deploy",
+    "deploy": "wrangler deploy --config wrangler.jsonc",
     "test": "node scripts/check-static.mjs"
   },
   "dependencies": {

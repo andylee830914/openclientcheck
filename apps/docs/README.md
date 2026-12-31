@@ -31,13 +31,13 @@ Connect the same OpenClientCheck repository to a **new** Worker named `openclien
 | Production branch | `main` |
 | Root directory | `apps/docs` |
 | Build command | `npm run build` |
-| Deploy command | `npm run deploy:check && npx wrangler deploy` |
+| Deploy command | `npm run deploy:check && npx wrangler deploy --config wrangler.jsonc` |
 | Include watch paths | `apps/docs/*` |
 | Build variable | `DOCS_SITE_URL=https://openclientcheck-docs.YOUR_SUBDOMAIN.workers.dev` |
 | Build variable | `NODE_VERSION=24` |
 | Non-production builds | Disabled |
 
-Set the actual HTTPS origin without a trailing slash (not the example). Cloudflare installs dependencies before the build. Keep account and site name unique; do not select an existing issuer or Admin Worker. The separate Wrangler config serves only the `dist/` static assets and uses no database, AI, runtime Worker code or secrets. It does not modify existing domains, Workers or Access policies.
+Set the actual HTTPS origin without a trailing slash (not the example). Cloudflare installs dependencies before the build. Keep account and site name unique; do not select an existing issuer or Admin Worker. The explicit `--config wrangler.jsonc` is required to prevent Wrangler from picking up the repository-root issuer config. The separate Wrangler config serves only the `dist/` static assets and uses no database, AI, runtime Worker code or secrets. It does not modify existing domains, Workers or Access policies.
 
 For an existing custom domain, attach it to the documentation Worker, set the exact production origin in `DOCS_SITE_URL`, and configure the custom-domain route separately. Do not expose an existing protected Admin or issuer through this site.
 
