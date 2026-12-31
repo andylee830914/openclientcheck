@@ -5,7 +5,10 @@ import { readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { generateKeyPair, exportJWK } from "jose";
 import { deploymentPlan, initialAppSql } from "../scripts/deploy.js";
-import install from "../apps/issuer/src/install-worker.js";
+import install, {
+  managedInstallEnv,
+} from "../apps/issuer/src/install-worker.js";
+import { command } from "../apps/issuer/src/ring.js";
 
 const read = (path) =>
   readFileSync(new URL("../" + path, import.meta.url), "utf8");
@@ -16,6 +19,7 @@ function provisioned() {
   const config = structuredClone(template);
   config.name = "openclientcheck-test";
   config.d1_databases[0].database_id = "12345678-1234-1234-1234-123456789abc";
+  config.d1_databases[1].database_id = "12345678-1234-1234-1234-123456789abd";
   config.vars = {
     ISSUER: issuer,
     APP_ID: "viewer",
@@ -42,7 +46,9 @@ test("Cloudflare build validates then migrates, enrolls and deploys using the ne
     ["deploy", "--dry-run", "-c", "wrangler.json"],
   ]);
   assert.throws(() => deploymentPlan(env, ["--secrets-file", "file.json"]));
-  assert.throws(() => deploymentPlan(env, ["-c", "deploy/wrangler.simple.json"]));
+  assert.throws(() =>
+    deploymentPlan(env, ["-c", "deploy/wrangler.simple.json"]),
+  );
   assert.throws(() => deploymentPlan(env, [], template), /provision/);
   const config = provisioned();
   const plan = deploymentPlan(env, [], config);
@@ -57,6 +63,15 @@ test("Cloudflare build validates then migrates, enrolls and deploys using the ne
   ]);
   assert.deepEqual(plan[1], [
     "d1",
+    "migrations",
+    "apply",
+    "KEY_DB",
+    "--remote",
+    "-c",
+    "wrangler.json",
+  ]);
+  assert.deepEqual(plan[2], [
+    "d1",
     "execute",
     "DB",
     "--remote",
@@ -65,7 +80,21 @@ test("Cloudflare build validates then migrates, enrolls and deploys using the ne
     "-c",
     "wrangler.json",
   ]);
-  assert.deepEqual(plan[2], ["deploy", "-c", "wrangler.json"]);
+  assert.deepEqual(plan[3], ["deploy", "-c", "wrangler.json"]);
+  const legacy = structuredClone(config);
+  legacy.main = "apps/issuer/src/install-worker.js";
+  legacy.d1_databases.pop();
+  assert.equal(deploymentPlan(env, [], legacy).length, 3);
+  for (const invalid of [
+    { database_id: config.d1_databases[0].database_id },
+    { database_id: "00000000-0000-0000-0000-000000000000" },
+    { database_name: config.d1_databases[0].database_name },
+    { migrations_dir: "deploy/migrations/registry" },
+  ]) {
+    const bad = structuredClone(config);
+    Object.assign(bad.d1_databases[1], invalid);
+    assert.throws(() => deploymentPlan(env, [], bad), /separate dedicated key/);
+  }
   assert.throws(() => deploymentPlan({}, []), /deploy:simple/);
   assert.deepEqual(
     deploymentPlan({}, ["-c", "deploy/wrangler.simple.json", "--dry-run"]),
@@ -268,7 +297,7 @@ test("managed button binds the first app widget, explicit credentials override, 
   db.close();
 });
 
-test("Deploy button provisions one dedicated DB and keeps admin and analytics disabled", () => {
+test("Deploy button provisions separate registry and key databases and does not request a signing key", () => {
   const pkg = JSON.parse(read("package.json"));
   const examples = Object.fromEntries(
     read(".dev.vars.example")
@@ -277,7 +306,7 @@ test("Deploy button provisions one dedicated DB and keeps admin and analytics di
       .map((line) => line.split("=")),
   );
   assert.deepEqual(Object.keys(examples).sort(), [
-    "SIGNING_KEY",
+    "KEY_WRAP_SECRET",
     "SITE_KEY",
     "TURNSTILE_SECRET",
   ]);
@@ -288,9 +317,15 @@ test("Deploy button provisions one dedicated DB and keeps admin and analytics di
   ]);
   assert.deepEqual(
     Object.keys(pkg.cloudflare.bindings).sort(),
-    [...Object.keys(examples), ...Object.keys(template.vars), "DB"].sort(),
+    [
+      ...Object.keys(examples),
+      ...Object.keys(template.vars),
+      "DB",
+      "KEY_DB",
+    ].sort(),
   );
-  assert.equal(examples.SIGNING_KEY, "REPLACE");
+  assert.equal(examples.KEY_WRAP_SECRET, "REPLACE");
+  assert.equal(examples.SIGNING_KEY, undefined);
   assert.equal(examples.TURNSTILE_SECRET, "REPLACE");
   assert.deepEqual(template.assets.run_worker_first, [
     "/exchange",
@@ -300,8 +335,9 @@ test("Deploy button provisions one dedicated DB and keeps admin and analytics di
   ]);
   assert.equal(template.preview_urls, false);
   assert.equal(template.observability.enabled, false);
-  assert.equal(template.main, "apps/issuer/src/install-worker.js");
-  assert.equal(template.d1_databases.length, 1);
+  assert.equal(template.main, "apps/issuer/src/install-managed.js");
+  assert.equal(template.d1_databases.length, 2);
+  assert.equal(template.d1_databases[1].binding, "KEY_DB");
   assert.equal(template.d1_databases[0].binding, "DB");
   assert.equal(template.analytics_engine_datasets, undefined);
   assert.equal(template.routes, undefined);
@@ -315,4 +351,106 @@ test("Deploy button provisions one dedicated DB and keeps admin and analytics di
     read("README.md"),
     /deploy\.workers\.cloudflare\.com\/\?url=https%3A%2F%2Fgithub\.com%2Fandylee830914%2Fopenclientcheck/,
   );
+});
+
+test("fresh install initializes one encrypted ring on first use, rotates and never replaces a missing ring", async () => {
+  const keyDb = new DatabaseSync(":memory:");
+  for (const file of ["0001_ring.sql", "0002_initialization_guard.sql"])
+    keyDb.exec(read("deploy/migrations/keys/" + file));
+  const registry = database();
+  registry.exec(initialAppSql(provisioned()));
+  const binding = (db) => ({
+    prepare(sql) {
+      const query = db.prepare(sql);
+      const bound = (...args) => ({
+        first: async () => query.get(...args),
+        run: async () => ({ meta: query.run(...args) }),
+      });
+      return { ...bound(), bind: bound };
+    },
+  });
+  const input = {
+    ...provisioned().vars,
+    ...allowLimits(),
+    DB: binding(registry),
+    KEY_DB: binding(keyDb),
+    KEY_WRAP_SECRET: "de".repeat(32),
+    SITE_KEY: "public-key",
+    TURNSTILE_SECRET: "private-key",
+  };
+  const env = managedInstallEnv(input);
+  assert.throws(() =>
+    managedInstallEnv({ ...input, KEY_WRAP_SECRET: "invalid" }),
+  );
+  assert.throws(() => managedInstallEnv({ ...input, SIGNING_KEY: "legacy" }));
+  const jwks = (e = env) =>
+    install.fetch(new Request(e.ISSUER + "/.well-known/jwks.json"), e);
+  const replies = await Promise.all(Array.from({ length: 8 }, () => jwks()));
+  assert.ok(replies.every((res) => res.status === 200));
+  const sets = await Promise.all(replies.map((r) => r.json()));
+  assert.ok(sets.every((set) => set.keys[0].kid === sets[0].keys[0].kid));
+  assert.equal(sets[0].keys[0].d, undefined);
+  const row = keyDb.prepare("SELECT * FROM signing_ring").get();
+  assert.equal(row.revision, 1);
+  assert.match(row.sealed, /^[\w-]+\.[\w-]+$/);
+  assert.equal(
+    keyDb
+      .prepare("SELECT COUNT(*) AS count FROM signing_ring_initializations")
+      .get().count,
+    1,
+  );
+  const status = await command(env);
+  assert.equal(status.nextOp, "stage");
+  assert.equal(status.active, sets[0].keys[0].kid);
+  const stage = await command(env, "stage", status.revision);
+  assert.equal(stage.phase, "staged");
+  assert.equal((await (await jwks()).json()).keys.length, 2);
+  assert.equal(
+    (await jwks({ ...env, KEY_WRAP_SECRET: "ad".repeat(32) })).status,
+    503,
+  );
+  assert.equal(
+    (await jwks({ ...env, ISSUER: "https://different.example" })).status,
+    503,
+  );
+  const savedFetch = globalThis.fetch;
+  try {
+    globalThis.fetch = async () =>
+      Response.json({
+        success: true,
+        hostname: "viewer.example",
+        action: "openclientcheck",
+      });
+    const exchange = await install.fetch(
+      new Request(issuer + "/exchange", {
+        method: "POST",
+        headers: { Origin: origin, "Content-Type": "application/json" },
+        body: JSON.stringify({ appId: "viewer", response: "mock-proof" }),
+      }),
+      env,
+    );
+    assert.equal(exchange.status, 200);
+    const { token } = await exchange.json();
+    assert.equal(
+      (
+        await install.fetch(
+          new Request(issuer + "/protected", {
+            headers: { Origin: origin, "X-App-Check": token },
+          }),
+          env,
+        )
+      ).status,
+      200,
+    );
+  } finally {
+    globalThis.fetch = savedFetch;
+  }
+  keyDb.exec("DELETE FROM signing_ring");
+  assert.equal((await jwks()).status, 503);
+  assert.equal(
+    keyDb.prepare("SELECT COUNT(*) AS count FROM signing_ring").get().count,
+    0,
+  );
+  registry.close();
+  keyDb.close();
 });

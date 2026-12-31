@@ -55,6 +55,33 @@ export function managedDatabase(config) {
   };
 }
 
+export function usesManagedInstaller(config) {
+  return config.main === "apps/issuer/src/install-managed.js";
+}
+
+export function managedKeyDatabase(config) {
+  const app = managedDatabase(config);
+  const bindings =
+    config.d1_databases?.filter((binding) => binding.binding === "KEY_DB") ||
+    [];
+  const db = bindings[0];
+  if (
+    bindings.length !== 1 ||
+    !uuid.test(db?.database_id || "") ||
+    db.database_id === "00000000-0000-0000-0000-000000000000" ||
+    db.database_id.toLowerCase() === app.database_id.toLowerCase() ||
+    typeof db.database_name !== "string" ||
+    !db.database_name.trim() ||
+    db.database_name === app.database_name ||
+    db.migrations_dir !== "deploy/migrations/keys"
+  ) {
+    throw Error(
+      "Cloudflare must provision a separate dedicated key D1 database before deploying",
+    );
+  }
+  return db;
+}
+
 // Do not accept an arbitrary JWT issuer: bind it to an actual configured
 // Worker hostname. Custom domains must be explicitly declared, not inferred.
 export function configuredOrigin(config, value = config.vars?.ISSUER) {

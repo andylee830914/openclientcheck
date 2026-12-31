@@ -78,6 +78,7 @@ test("all five profiles and custom deployment limits match Admin metadata", () =
   cfg.name = "issuer";
   cfg.vars = { ISSUER: issuer, APP_ID: "viewer", ORIGINS: origin };
   cfg.d1_databases[0].database_id = "12345678-1234-1234-1234-123456789abc";
+  cfg.d1_databases[1].database_id = "12345678-1234-1234-1234-123456789abd";
   const admin = createAdminConfig(cfg);
   assert.equal(admin.vars.TRAFFIC_LIMITS.profiles.high.ip, 2500);
   const signed = configureAccess(admin, {
@@ -214,7 +215,12 @@ test("migration preserves configured TTLs and debug grants; legacy profiles rema
   db.exec(
     "INSERT INTO debug_tokens(id,app,digest,expires) VALUES('token','old','digest',9999999999999)",
   );
-  db.exec(readFileSync("deploy/migrations/registry/0004_traffic_profiles.sql", "utf8"));
+  db.exec(
+    readFileSync(
+      "deploy/migrations/registry/0004_traffic_profiles.sql",
+      "utf8",
+    ),
+  );
   assert.equal(
     db.prepare("SELECT ttl FROM apps WHERE id='old'").get().ttl,
     900,

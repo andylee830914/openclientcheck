@@ -28,11 +28,10 @@ Open **http://localhost:8787**. Try the API with and without a token. Local deve
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https%3A%2F%2Fgithub.com%2Fandylee830914%2Fopenclientcheck)
 
-The button installs the public managed issuer, provisions D1, applies migrations,
-and enrolls the first app. Prepare a Turnstile widget and a signing key first.
+The button installs the public managed issuer, provisions separate registry and signing-key databases, and enrolls the first app. Prepare a Turnstile widget and a securely backed-up wrapping secret. The issuer generates its first signing key automatically; no private JWK is required.
 
 For the optional private admin console, clone your deployment repository and run
-`npm run admin:setup`. It plans a separate Worker using the same D1 registry;
+`npm run admin:setup -- --key-operators you@example.com`. It plans a separate Worker using the same D1 registry and a private key-management service binding;
 review the plan before applying it. See
 [Admin installation](docs/guides/deploy/admin.md#guided-installation) for
 Access, custom domains, and database-free installations.
