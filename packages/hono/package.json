@@ -31,7 +31,7 @@
     "@openclientcheck/server": "0.7.0"
   },
   "peerDependencies": {
-    "hono": "^4.0.0"
+    "hono": "^4.13.28"
   },
   "private": true
 }
