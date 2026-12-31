@@ -1,6 +1,33 @@
 // The Worker and both browser SDKs share exactly one exchange implementation.
 const actionPattern = /^[-a-zA-Z0-9_.:]{1,64}$/;
 let turnstileLoading;
+// Avoid overlapping dialogs (even when multiple SDK clients share a page).
+let widgetQueue = Promise.resolve();
+
+function throwIfCanceled(signal) {
+  if (signal?.aborted)
+    throw (
+      signal.reason ?? new DOMException("Verification canceled", "AbortError")
+    );
+}
+function exchangeSignal(canceled) {
+  const controller = new AbortController();
+  const timeout = setTimeout(
+    () =>
+      controller.abort(new DOMException("Exchange timed out", "TimeoutError")),
+    12000,
+  );
+  const abort = () => controller.abort(canceled.reason);
+  canceled?.addEventListener("abort", abort, { once: true });
+  if (canceled?.aborted) abort();
+  return {
+    signal: controller.signal,
+    dispose() {
+      clearTimeout(timeout);
+      canceled?.removeEventListener("abort", abort);
+    },
+  };
+}
 
 function loadTurnstile() {
   if (globalThis.window?.turnstile) return Promise.resolve(window.turnstile);
@@ -46,50 +73,254 @@ function loadTurnstile() {
   return turnstileLoading;
 }
 
-async function renderChallenge(siteKey, container) {
+function createVerificationOverlay(onCancel) {
+  const dialog = document.createElement("dialog");
+  if (typeof dialog.showModal !== "function") return null;
+  // Keep the same connected widget container for the lifetime of the challenge.
+  // CSS visibility is restored before Cloudflare enters interactive mode.
+  Object.assign(dialog.style, {
+    position: "fixed",
+    inset: "0",
+    margin: "0",
+    width: "100%",
+    height: "100%",
+    maxWidth: "none",
+    maxHeight: "none",
+    border: "0",
+    padding: "16px",
+    boxSizing: "border-box",
+    display: "grid",
+    placeItems: "center",
+    overflow: "auto",
+    overscrollBehavior: "contain",
+    visibility: "hidden",
+    pointerEvents: "none",
+    background: "Canvas",
+    color: "CanvasText",
+    colorScheme: "light dark",
+    fontFamily: "system-ui, sans-serif",
+  });
+  dialog.style.backgroundColor = window.matchMedia?.(
+    "(prefers-color-scheme: dark)",
+  ).matches
+    ? "rgba(20,22,26,.72)"
+    : "rgba(246,247,249,.72)";
+  dialog.style.backgroundColor = "color-mix(in srgb, Canvas 68%, transparent)";
+  dialog.style.backdropFilter = "blur(3px)";
+  if (globalThis.CSS?.supports("height", "100dvh"))
+    dialog.style.height = "100dvh";
+  dialog.setAttribute("aria-label", "Security check");
+  const descriptionId =
+    "occ-verification-description-" +
+    (globalThis.crypto?.randomUUID?.() ?? Math.random().toString(36).slice(2));
+  dialog.setAttribute("aria-describedby", descriptionId);
+  const panel = document.createElement("section");
+  Object.assign(panel.style, {
+    width: "100%",
+    maxWidth: "384px",
+    boxSizing: "border-box",
+    padding: "28px 18px 18px",
+    background: "Canvas",
+    borderRadius: "18px",
+    border: "1px solid color-mix(in srgb, CanvasText 12%, Canvas)",
+    boxShadow: "0 10px 32px rgba(0,0,0,.07)",
+    textAlign: "center",
+    display: "grid",
+    justifyItems: "center",
+    gap: "12px",
+  });
+  const mark = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  mark.setAttribute("viewBox", "0 0 24 24");
+  mark.setAttribute("aria-hidden", "true");
+  mark.setAttribute("width", "30");
+  mark.setAttribute("height", "30");
+  const outline = document.createElementNS(mark.namespaceURI, "path");
+  outline.setAttribute(
+    "d",
+    "M12 3 5 6v5c0 4.5 2.6 7.6 7 10 4.4-2.4 7-5.5 7-10V6l-7-3Z",
+  );
+  outline.setAttribute("fill", "none");
+  outline.setAttribute("stroke", "currentColor");
+  outline.setAttribute("stroke-width", "1.5");
+  outline.setAttribute("stroke-linejoin", "round");
+  mark.append(outline);
+  Object.assign(mark.style, { marginBottom: "2px", opacity: ".72" });
+  const heading = document.createElement("h1");
+  heading.textContent = "Security check";
+  heading.tabIndex = -1;
+  Object.assign(heading.style, {
+    margin: "0",
+    fontSize: "22px",
+    fontWeight: "600",
+    lineHeight: "1.25",
+  });
+  const status = document.createElement("p");
+  status.id = descriptionId;
+  status.textContent = "Complete the verification to continue.";
+  status.setAttribute("role", "status");
+  Object.assign(status.style, {
+    margin: "0",
+    fontSize: "14px",
+    lineHeight: "1.55",
+    opacity: ".8",
+  });
+  const target = document.createElement("div");
+  Object.assign(target.style, {
+    maxWidth: "100%",
+    minHeight: "0",
+    marginTop: "8px",
+  });
+  const cancel = document.createElement("button");
+  cancel.type = "button";
+  cancel.textContent = "Cancel";
+  Object.assign(cancel.style, {
+    font: "inherit",
+    fontSize: "14px",
+    minHeight: "44px",
+    padding: "8px 18px",
+    color: "CanvasText",
+    background: "transparent",
+    border: "0",
+    textDecoration: "underline",
+    textUnderlineOffset: "3px",
+    cursor: "pointer",
+  });
+  panel.append(mark, heading, status, target, cancel);
+  dialog.append(panel);
+  dialog.addEventListener("cancel", (event) => {
+    event.preventDefault();
+    onCancel();
+  });
+  cancel.addEventListener("click", onCancel);
+  document.body.append(dialog);
+  let previousFocus;
+  let shown = false;
+  return {
+    target,
+    show() {
+      if (shown) return;
+      previousFocus = document.activeElement;
+      dialog.style.visibility = "visible";
+      dialog.style.pointerEvents = "auto";
+      dialog.showModal();
+      shown = true;
+      heading.focus({ preventScroll: true });
+    },
+    verifying() {
+      if (shown) status.textContent = "Verifying…";
+    },
+    dispose() {
+      if (dialog.open) dialog.close();
+      dialog.remove();
+      // Restore focus only if the browser did not already do so, and do not
+      // interrupt a later interaction elsewhere on the page.
+      if (
+        shown &&
+        previousFocus?.isConnected &&
+        (!document.activeElement || document.activeElement === document.body)
+      )
+        previousFocus.focus?.({ preventScroll: true });
+    },
+  };
+}
+
+async function renderChallenge(siteKey, container, appearance, controller) {
+  const { signal } = controller;
   const turnstile = await loadTurnstile();
-  let owned;
-  const target = container ?? (owned = document.createElement("div"));
-  if (owned) {
+  throwIfCanceled(signal);
+  let owned, overlay;
+  let target = container;
+  if (!target) {
     if (!document.body)
       await new Promise((resolve) =>
         document.addEventListener("DOMContentLoaded", resolve, { once: true }),
       );
-    document.body.append(owned);
+    throwIfCanceled(signal);
+    overlay = createVerificationOverlay(() =>
+      controller.abort(new DOMException("Verification canceled", "AbortError")),
+    );
+    if (overlay) target = overlay.target;
+    else {
+      // Older browsers without native modal dialogs keep inline interaction.
+      target = owned = document.createElement("div");
+      document.body.append(owned);
+    }
   }
   return new Promise((resolve, reject) => {
     let id;
-    let finished = false;
+    let finished = false,
+      disposed = false;
     let timer;
-    const cleanup = () => {
-      clearTimeout(timer);
+    const removeWidget = () => {
       if (id !== undefined) {
         try {
           turnstile.remove(id);
         } catch {}
+        id = undefined;
       }
-      owned?.remove();
     };
-    const finish = (value) => {
+    const dispose = () => {
+      if (disposed) return;
+      disposed = true;
+      clearTimeout(timer);
+      signal.removeEventListener("abort", abort);
+      removeWidget();
+      owned?.remove();
+      overlay?.dispose();
+    };
+    const fail = (error = Error("Challenge failed or timed out")) => {
       if (finished) return;
       finished = true;
-      cleanup();
-      if (value) resolve(value);
-      else reject(Error("Challenge failed or timed out"));
+      dispose();
+      reject(error);
     };
-    timer = setTimeout(() => finish(), 120000);
+    const abort = () => {
+      if (finished) dispose();
+      else fail(signal.reason);
+    };
+    const success = (response) => {
+      if (finished) return;
+      if (!response) return fail();
+      finished = true;
+      clearTimeout(timer);
+      removeWidget();
+      overlay?.verifying();
+      // Keep the modal open until the issuer actually returns a valid JWT.
+      resolve({ response, dispose });
+    };
+    signal.addEventListener("abort", abort, { once: true });
+    if (signal.aborted) return abort();
+    timer = setTimeout(() => fail(), 120000);
     try {
       id = turnstile.render(target, {
         sitekey: siteKey,
         action: "openclientcheck",
-        callback: finish,
-        "error-callback": () => finish(),
-        "expired-callback": () => finish(),
-        "timeout-callback": () => finish(),
+        appearance,
+        "response-field": false,
+        theme: "auto",
+        ...(overlay
+          ? { size: window.innerWidth < 380 ? "compact" : "normal" }
+          : {}),
+        "before-interactive-callback": () => {
+          if (!finished && !disposed) {
+            try {
+              overlay?.show();
+            } catch (error) {
+              fail(error);
+            }
+          }
+        },
+        callback: success,
+        "error-callback": () => fail(),
+        "expired-callback": () => fail(),
+        "timeout-callback": () => fail(),
+        "unsupported-callback": () =>
+          fail(Error("Verification is not supported by this browser")),
       });
-      if (finished) cleanup();
-    } catch {
-      finish();
+      // Some adapters call back synchronously before returning the widget id.
+      if (finished) removeWidget();
+    } catch (error) {
+      fail(error);
     }
   });
 }
@@ -143,6 +374,7 @@ export function createProofExchange({
   appId,
   siteKey,
   container,
+  appearance = "interaction-only",
   challenge,
   provider,
   debugToken,
@@ -154,6 +386,13 @@ export function createProofExchange({
     throw Error("Unknown provider");
   if (provider === "custom" && !debugToken && typeof challenge !== "function")
     throw Error("Configure a custom challenge");
+  if (
+    !["always", "execute", "interaction-only"].includes(appearance) ||
+    (!container && appearance !== "interaction-only")
+  )
+    throw Error("Appearance override requires a custom container");
+  let activeController,
+    generation = 0;
   let config,
     reloadConfig = false;
   let blockedUntil = 0,
@@ -179,20 +418,20 @@ export function createProofExchange({
       Math.ceil(blockedUntil - Date.now()),
     );
   }
-  async function fetchProof(url, init) {
+  async function fetchProof(url, init, canceled) {
     ready();
     let response;
     try {
       response = await fetch(url, init);
     } catch {
+      throwIfCanceled(canceled);
       throw block(503);
     }
+    throwIfCanceled(canceled);
     if (response.status === 429 || response.status >= 500)
       throw block(response.status, response);
     return response;
   }
-  let widgetQueue = Promise.resolve();
-
   async function settings() {
     if (siteKey || challenge || debugToken || provider === "custom")
       return { siteKey, provider: provider ?? "turnstile" };
@@ -234,71 +473,106 @@ export function createProofExchange({
     )
       throw Error("Invalid limited-use action");
     ready();
+    const epoch = generation;
     const cfg = await settings();
-    let response;
-    if (debugToken) response = "debug";
-    else if (challenge) response = await challenge();
-    else {
-      // Each invocation gets a fresh widget proof, without competing renders
-      // when concurrent regular and limited-use requests share a container.
-      const next = widgetQueue.then(() => {
-        ready();
-        return renderChallenge(cfg.siteKey, container);
-      });
-      widgetQueue = next.catch(() => {});
-      response = await next;
+    if (epoch !== generation)
+      throw new DOMException("Verification canceled", "AbortError");
+    if (debugToken || challenge) {
+      const response = debugToken ? "debug" : await challenge();
+      if (epoch !== generation)
+        throw new DOMException("Verification canceled", "AbortError");
+      return submit(action, cfg, response);
     }
+    const next = widgetQueue.then(async () => {
+      ready();
+      if (epoch !== generation)
+        throw new DOMException("Verification canceled", "AbortError");
+      const controller = new AbortController();
+      activeController = controller;
+      let widget;
+      try {
+        widget = await renderChallenge(
+          cfg.siteKey,
+          container,
+          appearance,
+          controller,
+        );
+        return await submit(action, cfg, widget.response, controller.signal);
+      } finally {
+        widget?.dispose();
+        if (activeController === controller) activeController = undefined;
+      }
+    });
+    widgetQueue = next.catch(() => {});
+    return next;
+  }
+
+  async function submit(action, cfg, response, canceled) {
+    throwIfCanceled(canceled);
     if (typeof response !== "string" || !response)
       throw Error("Challenge returned no proof");
-    const start = Date.now();
-    const res = await fetchProof(
-      origin + "/exchange?appId=" + encodeURIComponent(appId),
-      {
-        method: "POST",
-        redirect: "error",
-        credentials: "omit",
-        cache: "no-store",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          appId,
-          response,
-          debugToken,
-          provider: cfg.provider,
-          action,
-        }),
-        signal: AbortSignal.timeout(12000),
-      },
-    );
-    if (!res.ok) {
-      // A changed widget may require fresh public configuration on the next attempt.
-      if (res.status === 403) {
-        config = undefined;
-        reloadConfig = true;
+    const deadline = exchangeSignal(canceled);
+    try {
+      const start = Date.now();
+      const res = await fetchProof(
+        origin + "/exchange?appId=" + encodeURIComponent(appId),
+        {
+          method: "POST",
+          redirect: "error",
+          credentials: "omit",
+          cache: "no-store",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            appId,
+            response,
+            debugToken,
+            provider: cfg.provider,
+            action,
+          }),
+          signal: deadline.signal,
+        },
+        canceled,
+      );
+      if (!res.ok) {
+        // A changed widget may require fresh public configuration on the next attempt.
+        if (res.status === 403) {
+          config = undefined;
+          reloadConfig = true;
+        }
+        throw Error("Exchange failed (" + res.status + ")");
       }
-      throw Error("Exchange failed (" + res.status + ")");
+      const data = await res.json();
+      throwIfCanceled(canceled);
+      const max = action !== undefined ? 60 : debugToken ? 120 : 3600;
+      if (
+        typeof data.token !== "string" ||
+        !data.token ||
+        !Number.isInteger(data.expiresIn) ||
+        data.expiresIn < 1 ||
+        data.expiresIn > max
+      )
+        throw Error("Invalid token response");
+      const expireTimeMillis = start + data.expiresIn * 1000;
+      if (expireTimeMillis <= Date.now())
+        throw Error("Token expired during exchange");
+      failures = 0;
+      return {
+        token: data.token,
+        expireTimeMillis,
+        autoRefresh: data.autoRefresh === true,
+      };
+    } finally {
+      deadline.dispose();
     }
-    const data = await res.json();
-    const max = action !== undefined ? 60 : debugToken ? 120 : 3600;
-    if (
-      typeof data.token !== "string" ||
-      !data.token ||
-      !Number.isInteger(data.expiresIn) ||
-      data.expiresIn < 1 ||
-      data.expiresIn > max
-    )
-      throw Error("Invalid token response");
-    const expireTimeMillis = start + data.expiresIn * 1000;
-    if (expireTimeMillis <= Date.now())
-      throw Error("Token expired during exchange");
-    failures = 0;
-    return {
-      token: data.token,
-      expireTimeMillis,
-      autoRefresh: data.autoRefresh === true,
-    };
   }
   return {
     getToken: () => exchange(),
+    stop() {
+      generation++;
+      activeController?.abort(
+        new DOMException("Verification canceled", "AbortError"),
+      );
+    },
     getLimitedUseToken(action) {
       if (typeof action !== "string" || !actionPattern.test(action))
         return Promise.reject(Error("Action required"));
@@ -356,6 +630,7 @@ export function createClientCheck(options) {
     stop() {
       stopped = true;
       clearTimeout(refresh);
+      exchange.stop();
     },
     getToken(force = false) {
       if (!force && cached && Date.now() < until)
