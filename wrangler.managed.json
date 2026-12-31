@@ -1,5 +1,5 @@
 {
-  "name": "edgecheck",
+  "name": "openclientcheck",
   "main": "managed.js",
   "compatibility_date": "2026-06-01",
   "assets": {
@@ -46,7 +46,7 @@
   "d1_databases": [
     {
       "binding": "KEY_DB",
-      "database_name": "edgecheck-keys",
+      "database_name": "openclientcheck-keys",
       "database_id": "REPLACE_WITH_D1_UUID",
       "migrations_dir": "key-migrations"
     }

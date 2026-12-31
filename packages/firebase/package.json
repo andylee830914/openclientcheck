@@ -1,7 +1,7 @@
 {
-  "name": "@edgecheck/firebase",
+  "name": "@openclientcheck/firebase",
   "version": "0.7.0",
-  "description": "EdgeCheck CustomProvider for the official Firebase App Check JavaScript SDK",
+  "description": "OpenClientCheck CustomProvider for the official Firebase App Check JavaScript SDK",
   "type": "module",
   "license": "Apache-2.0",
   "repository": {
@@ -28,7 +28,7 @@
   "types": "index.d.ts",
   "sideEffects": false,
   "dependencies": {
-    "@edgecheck/web": "0.7.0"
+    "@openclientcheck/web": "0.7.0"
   },
   "peerDependencies": {
     "firebase": "^13.5.0"

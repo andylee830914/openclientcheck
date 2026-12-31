@@ -1,4 +1,4 @@
-# AI-friendly EdgeCheck · proposal
+# AI-friendly OpenClientCheck · proposal
 
 Status: design only. v0.3.0 does not accept agent credentials.
 No change to Connyaku, Firebase App Check or existing viewer tickets.

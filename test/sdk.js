@@ -11,13 +11,17 @@ import {
   getLimitedUseToken as firebaseLimited,
 } from "firebase/app-check";
 import { Hono } from "hono";
-import { createAppCheck, createProofExchange } from "@edgecheck/web";
 import {
-  EdgeCheckProvider,
-  getEdgeCheckLimitedUseToken,
-} from "@edgecheck/firebase";
-import { createRequestVerifier } from "@edgecheck/server";
-import { edgeCheck } from "@edgecheck/hono";
+  createAppCheck,
+  createClientCheck,
+  createProofExchange,
+} from "@openclientcheck/web";
+import {
+  OpenClientCheckProvider,
+  getOpenClientCheckLimitedUseToken,
+} from "@openclientcheck/firebase";
+import { createRequestVerifier } from "@openclientcheck/server";
+import { openClientCheck } from "@openclientcheck/hono";
 import worker from "../worker.js";
 
 const issuer = "https://check.example",
@@ -76,7 +80,7 @@ async function fixture(t) {
       return Response.json({
         success: true,
         hostname: "viewer.example",
-        action: "edgecheck",
+        action: "openclientcheck",
       });
     assert.equal(endpoint.origin, issuer);
     if (endpoint.pathname === "/exchange") exchanges++;
@@ -90,14 +94,14 @@ async function fixture(t) {
   return { env, keys, count: () => exchanges };
 }
 
-test("official Firebase App Check SDK obtains, caches, refreshes and announces EdgeCheck proofs", async (t) => {
+test("official Firebase App Check SDK obtains, caches, refreshes and announces OpenClientCheck proofs", async (t) => {
   const { env, keys, count } = await fixture(t);
   const app = initializeApp(
-    { appId: "1:123:web:edgecheck", apiKey: "not-a-real-key" },
-    "edgecheck-sdk-test",
+    { appId: "1:123:web:openclientcheck", apiKey: "not-a-real-key" },
+    "openclientcheck-sdk-test",
   );
   t.after(() => deleteApp(app));
-  const provider = new EdgeCheckProvider({
+  const provider = new OpenClientCheckProvider({
     issuer,
     appId,
     challenge: async () => "fixture-proof",
@@ -133,7 +137,7 @@ test("official Firebase App Check SDK obtains, caches, refreshes and announces E
     keys,
     limited: { db: env.DB, action: "notes.generate" },
   });
-  const { token } = await getEdgeCheckLimitedUseToken(
+  const { token } = await getOpenClientCheckLimitedUseToken(
     provider,
     "notes.generate",
   );
@@ -141,7 +145,7 @@ test("official Firebase App Check SDK obtains, caches, refreshes and announces E
   await assert.rejects(verify(request(token)));
   assert.equal((await limited(request(token))).action, "notes.generate");
   await assert.rejects(limited(request(token)), { code: "REPLAY" });
-  // Firebase's API has no action parameter and cannot issue an EdgeCheck one-time credential.
+  // Firebase's API has no action parameter and cannot issue an OpenClientCheck one-time credential.
   const standard = await firebaseLimited(appCheck);
   await assert.rejects(limited(request(standard.token)));
   assert.equal((await getToken(appCheck)).token, refreshed.token);
@@ -149,7 +153,7 @@ test("official Firebase App Check SDK obtains, caches, refreshes and announces E
 
 test("standalone and Hono packages enforce issuer, audience and origin", async (t) => {
   const { keys } = await fixture(t);
-  const client = createAppCheck({
+  const client = createClientCheck({
     issuer,
     appId,
     challenge: async () => "proof",
@@ -157,8 +161,13 @@ test("standalone and Hono packages enforce issuer, audience and origin", async (
   t.after(() => client.stop());
   const token = await client.getToken();
   const app = new Hono();
-  app.use("/api/*", edgeCheck({ issuer, appId, origins: [origin], keys }));
-  app.get("/api/data", (c) => c.json({ audience: c.get("edgecheck").aud }));
+  app.use(
+    "/api/*",
+    openClientCheck({ issuer, appId, origins: [origin], keys }),
+  );
+  app.get("/api/data", (c) =>
+    c.json({ audience: c.get("openclientcheck").aud }),
+  );
   assert.equal(
     (await app.fetch(new Request(origin + "/api/data"))).status,
     401,
@@ -219,7 +228,7 @@ test("browser SDK discovers configuration lazily and serializes fresh Turnstile 
     turnstile: {
       render(_container, options) {
         assert.equal(options.sitekey, "public-site-key");
-        assert.equal(options.action, "edgecheck");
+        assert.equal(options.action, "openclientcheck");
         assert.equal(active++, 0);
         const id = ++renders;
         queueMicrotask(() => options.callback("proof-" + id));
@@ -250,7 +259,7 @@ test("browser SDK discovers configuration lazily and serializes fresh Turnstile 
       expiresIn: action ? 60 : 600,
     });
   });
-  const client = createAppCheck({ issuer, appId, container: "#widget" });
+  const client = createClientCheck({ issuer, appId, container: "#widget" });
   t.after(() => client.stop());
   assert.equal(settingsReads, 0);
   const regular = client.getToken();
@@ -262,4 +271,7 @@ test("browser SDK discovers configuration lazily and serializes fresh Turnstile 
   assert.equal(renders, 3);
   assert.equal(active, 0);
   assert.equal(await client.getToken(), tokens[0]);
+});
+test("the earlier standalone SDK factory remains a compatible alias", () => {
+  assert.equal(createAppCheck, createClientCheck);
 });

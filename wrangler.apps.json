@@ -1,5 +1,5 @@
 {
-  "name": "edgecheck",
+  "name": "openclientcheck",
   "main": "worker.js",
   "compatibility_date": "2026-06-01",
   "assets": {
@@ -39,7 +39,7 @@
   "analytics_engine_datasets": [
     {
       "binding": "METRICS",
-      "dataset": "edgecheck_events"
+      "dataset": "openclientcheck_events"
     }
   ],
   "vars": {
@@ -52,7 +52,7 @@
   "d1_databases": [
     {
       "binding": "DB",
-      "database_name": "edgecheck",
+      "database_name": "openclientcheck",
       "database_id": "REPLACE_WITH_D1_UUID"
     }
   ],

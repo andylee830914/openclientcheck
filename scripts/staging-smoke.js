@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
 const origin = process.argv[2];
 if (
-  !/^https:\/\/edgecheck-stg-[a-z0-9-]+\.[a-z0-9-]+\.workers\.dev$/.test(
+  !/^https:\/\/openclientcheck-stg-[a-z0-9-]+\.[a-z0-9-]+\.workers\.dev$/.test(
     origin ?? "",
   )
 )
   throw Error(
-    "Only a dedicated EdgeCheck staging workers.dev origin is allowed",
+    "Only a dedicated OpenClientCheck staging workers.dev origin is allowed",
   );
 const request = (path, init) =>
   fetch(origin + path, {

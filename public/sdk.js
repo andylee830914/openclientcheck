@@ -81,7 +81,7 @@ async function renderChallenge(siteKey, container) {
     try {
       id = turnstile.render(target, {
         sitekey: siteKey,
-        action: "edgecheck",
+        action: "openclientcheck",
         callback: finish,
         "error-callback": () => finish(),
         "expired-callback": () => finish(),
@@ -236,7 +236,7 @@ export function createProofExchange({
   };
 }
 
-export function createAppCheck(options) {
+export function createClientCheck(options) {
   const exchange = createProofExchange(options);
   let refresh,
     cached,
@@ -276,6 +276,9 @@ export function createAppCheck(options) {
   };
   return client;
 }
+
+/** @deprecated Use createClientCheck instead. */
+export const createAppCheck = createClientCheck;
 
 export const getLimitedUseToken = (client, action) =>
   client.getLimitedUseToken(action);

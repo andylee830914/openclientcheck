@@ -201,10 +201,10 @@ async function route(req, e) {
       alg: "ES256",
       kid,
       typ: limited
-        ? "edgecheck-limited+jwt"
+        ? "openclientcheck-limited+jwt"
         : selected === "turnstile"
-          ? "edgecheck+jwt"
-          : "edgecheck-" + selected + "+jwt",
+          ? "openclientcheck+jwt"
+          : "openclientcheck-" + selected + "+jwt",
     })
     .setIssuer(e.ISSUER)
     .setAudience(e.APP_ID)

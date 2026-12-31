@@ -11,14 +11,14 @@ if (!values.config || !values.widget)
     "Provide --config and --widget paths; never paste a secret into the command",
   );
 const cfgPath = resolve(values.config);
-const root = resolve(".edgecheck-staging");
+const root = resolve(".openclientcheck-staging");
 if (!cfgPath.startsWith(root + "/") || !cfgPath.endsWith("/wrangler.json"))
   throw Error("Use a generated staging configuration only");
 const cfg = JSON.parse(readFileSync(cfgPath, "utf8"));
 const origin = cfg.vars?.ISSUER;
 if (
   cfg.vars?.STAGING_ONLY !== "true" ||
-  !/^edgecheck-stg-[a-z0-9-]+$/.test(cfg.name) ||
+  !/^openclientcheck-stg-[a-z0-9-]+$/.test(cfg.name) ||
   !new RegExp("^https://" + cfg.name + "\\.[a-z0-9-]+\\.workers\\.dev$").test(
     origin,
   ) ||

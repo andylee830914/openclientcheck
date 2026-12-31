@@ -5,7 +5,7 @@ import { DatabaseSync } from "node:sqlite";
 import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import worker from "../../worker.js";
-import { createRequestVerifier } from "@edgecheck/server";
+import { createRequestVerifier } from "@openclientcheck/server";
 const origin = "http://127.0.0.1:5199",
   issuer = "https://check.example",
   appId = "viewer";
@@ -54,7 +54,7 @@ globalThis.fetch = async (url, opts) =>
     ? Response.json({
         success: true,
         hostname: "127.0.0.1",
-        action: "edgecheck",
+        action: "openclientcheck",
       })
     : originalFetch(url, opts);
 const keys = createLocalJWKSet(

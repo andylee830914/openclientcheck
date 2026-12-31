@@ -7,7 +7,7 @@ export interface ExchangeOptions {
   provider?: "turnstile" | "custom";
   debugToken?: string;
 }
-export interface AppCheckOptions extends ExchangeOptions {
+export interface ClientCheckOptions extends ExchangeOptions {
   isTokenAutoRefreshEnabled?: boolean;
 }
 export interface ProofToken {
@@ -19,14 +19,22 @@ export interface ProofExchange {
   getToken(): Promise<ProofToken>;
   getLimitedUseToken(action: string): Promise<ProofToken>;
 }
-export interface AppCheckClient {
+export interface ClientCheckClient {
   getToken(force?: boolean): Promise<string>;
   getLimitedUseToken(action: string): Promise<string>;
   stop(): void;
 }
 export function createProofExchange(options: ExchangeOptions): ProofExchange;
-export function createAppCheck(options: AppCheckOptions): AppCheckClient;
+export function createClientCheck(
+  options: ClientCheckOptions,
+): ClientCheckClient;
+/** @deprecated Use ClientCheckOptions instead. */
+export type AppCheckOptions = ClientCheckOptions;
+/** @deprecated Use ClientCheckClient instead. */
+export type AppCheckClient = ClientCheckClient;
+/** @deprecated Use createClientCheck instead. */
+export const createAppCheck: typeof createClientCheck;
 export function getLimitedUseToken(
-  client: AppCheckClient,
+  client: ClientCheckClient,
   action: string,
 ): Promise<string>;
