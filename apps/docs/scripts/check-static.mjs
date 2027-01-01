@@ -63,7 +63,7 @@ for (const file of ["index.html", "404.html", ".nojekyll", "robots.txt", "sitema
 assert.ok(!existsSync(resolve(dist, "_worker.js")), "Docs must not contain a runtime Worker");
 const homepage = readFileSync(resolve(dist, "index.html"), "utf8");
 const seoTitle = "Open-source Firebase App Check Alternative | OpenClientCheck";
-const seoDescription = "An open-source, self-hosted alternative to Firebase App Check for web apps and custom APIs, powered by Cloudflare Workers and Turnstile.";
+const seoDescription = "Open-source, self-hosted Firebase App Check alternative for web apps and APIs, powered by Cloudflare Workers and Turnstile, with optional post-quantum ML-DSA signing.";
 assert.equal([...homepage.matchAll(/<title>([^<]*)<\/title>/g)].length, 1);
 assert.ok(homepage.includes(`<title>${seoTitle}</title>`));
 for (const [tag, attr, value] of [
@@ -77,6 +77,7 @@ for (const [tag, attr, value] of [
 }
 assert.match(homepage, /<h1\b[^>]*>OpenClientCheck<\/h1>/);
 assert.ok(homepage.includes("Verify clients without identifying users."));
+assert.ok(homepage.includes("Post-quantum signing"));
 assert.ok(homepage.includes("data-occ-live-demo"), "Homepage must contain the embedded demo");
 assert.ok(!homepage.match(/<iframe\b[^>]*openclientcheck-demo/), "Demo must use the native SDK, not an iframe");
 assert.ok(homepage.includes("https://openclientcheck-demo.andylee.tw/"), "Standalone fallback must be available");

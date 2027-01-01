@@ -7,7 +7,7 @@ An open-source, self-hosted client attestation service for Cloudflare Workers. A
 ## Features
 
 - Turnstile or a trusted custom attestation provider.
-- RS256 or ML-DSA JWTs verified locally using cached public keys.
+- RS256 or optional post-quantum ML-DSA JWTs (FIPS 204, RFC 9964), verified locally using cached public keys. [Choose a signing algorithm](docs/guides/deploy/keys.md#signing-algorithms).
 - Single-app mode without a database; managed mode adds D1, limited-use tokens and a Kumo admin console.
 - Optional security metrics, disabled by default.
 - Standalone browser SDK and an adapter for the official Firebase App Check JavaScript SDK.
