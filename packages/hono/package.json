@@ -10,11 +10,10 @@
     "directory": "packages/hono"
   },
   "files": [
-    "index.js",
-    "index.d.ts",
-    "*.js",
     "LICENSE",
-    "README.md"
+    "README.md",
+    "index.d.ts",
+    "index.js"
   ],
   "engines": {
     "node": ">=24"
@@ -33,5 +32,8 @@
   "peerDependencies": {
     "hono": "^4.13.28"
   },
-  "private": true
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  }
 }

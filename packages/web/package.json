@@ -10,11 +10,10 @@
     "directory": "packages/web"
   },
   "files": [
-    "index.js",
-    "index.d.ts",
-    "*.js",
     "LICENSE",
-    "README.md"
+    "README.md",
+    "index.d.ts",
+    "index.js"
   ],
   "engines": {
     "node": ">=24"
@@ -28,5 +27,8 @@
   "types": "index.d.ts",
   "sideEffects": false,
   "dependencies": {},
-  "private": true
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  }
 }

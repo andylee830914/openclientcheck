@@ -1,0 +1,90 @@
+name: SDK release
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Exact SDK version on main (e.g. 0.8.0)"
+        required: true
+        type: string
+      package:
+        description: "Stage all SDKs or resume with one package"
+        required: true
+        default: all
+        type: choice
+        options:
+          - all
+          - web
+          - server
+          - firebase
+          - hono
+
+permissions:
+  contents: read
+concurrency:
+  group: npm-sdk-release
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    if: github.repository == 'andylee830914/openclientcheck' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      RELEASE_VERSION: ${{ inputs.version }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+          cache: npm
+          registry-url: "https://registry.npmjs.org/"
+      - run: npm install --global npm@11.21.3
+      - run: npm ci
+      - run: npm test
+      - run: npm run typecheck
+      - run: npm run test:worker:signing
+        env:
+          WRANGLER_SEND_METRICS: "false"
+      - run: npm run sdk:pack -- --version "$RELEASE_VERSION" --output "$RUNNER_TEMP/openclientcheck-sdk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verified-sdk-archives
+          path: ${{ runner.temp }}/openclientcheck-sdk/*.tgz
+          if-no-files-found: error
+          retention-days: 7
+
+  stage:
+    needs: verify
+    if: github.repository == 'andylee830914/openclientcheck' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      RELEASE_VERSION: ${{ inputs.version }}
+      RELEASE_PACKAGE: ${{ inputs.package }}
+    steps:
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+          registry-url: "https://registry.npmjs.org/"
+          package-manager-cache: false
+      - run: npm install --global npm@11.21.3 --ignore-scripts
+      - uses: actions/download-artifact@v4
+        with:
+          name: verified-sdk-archives
+          path: ${{ runner.temp }}/openclientcheck-sdk
+      - name: Stage inspected archives with npm OIDC
+        shell: bash
+        run: |
+          set -euo pipefail
+          case "$RELEASE_PACKAGE" in
+            all) selected=(web server firebase hono) ;;
+            web|server|firebase|hono) selected=("$RELEASE_PACKAGE") ;;
+            *) echo "Invalid package selection"; exit 1 ;;
+          esac
+          for package in "${selected[@]}"; do
+            npm stage publish "$RUNNER_TEMP/openclientcheck-sdk/openclientcheck-$package-$RELEASE_VERSION.tgz" --access public --tag latest --provenance --ignore-scripts
+          done
+          echo "Review and approve the staged versions on npmjs.com. Approve web and server before their adapters." >> "$GITHUB_STEP_SUMMARY"

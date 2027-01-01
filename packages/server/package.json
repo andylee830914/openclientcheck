@@ -10,11 +10,17 @@
     "directory": "packages/server"
   },
   "files": [
-    "index.js",
-    "index.d.ts",
-    "*.js",
     "LICENSE",
-    "README.md"
+    "README.md",
+    "algorithms.js",
+    "guard.js",
+    "header.js",
+    "index.d.ts",
+    "index.js",
+    "metrics.js",
+    "policy.js",
+    "replay.js",
+    "verify.js"
   ],
   "engines": {
     "node": ">=24"
@@ -30,5 +36,8 @@
   "dependencies": {
     "jose": "^6.3.1"
   },
-  "private": true
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  }
 }

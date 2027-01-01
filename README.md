@@ -42,7 +42,7 @@ To upgrade an existing installation, use the [update workflow](docs/guides/deplo
 
 ## Integrate
 
-These packages are local npm workspaces; they are **not yet published to npm**. Build local tarballs with `npm pack --workspaces` to try them in another project.
+Install the SDKs from npm after their first public release, or build matching local tarballs with `npm run sdk:pack` from this repository. See the [Quickstart](docs/guides/quickstart.md) for installation options.
 
 | Package                     | Purpose                    |
 | --------------------------- | -------------------------- |
