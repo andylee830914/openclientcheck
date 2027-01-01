@@ -31,7 +31,6 @@ jobs:
     timeout-minutes: 10
     env:
       RELEASE_VERSION: ${{ inputs.version }}
-      ARCHIVE_DIR: ${{ runner.temp }}/openclientcheck-sdk
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -46,7 +45,7 @@ jobs:
       - run: npm run test:worker:signing
         env:
           WRANGLER_SEND_METRICS: "false"
-      - run: npm run sdk:pack -- --version "$RELEASE_VERSION" --output "$ARCHIVE_DIR"
+      - run: npm run sdk:pack -- --version "$RELEASE_VERSION" --output "$RUNNER_TEMP/openclientcheck-sdk"
       - uses: actions/upload-artifact@v4
         with:
           name: verified-sdk-archives
@@ -65,7 +64,6 @@ jobs:
     env:
       RELEASE_VERSION: ${{ inputs.version }}
       RELEASE_PACKAGE: ${{ inputs.package }}
-      ARCHIVE_DIR: ${{ runner.temp }}/openclientcheck-sdk
     steps:
       - uses: actions/setup-node@v5
         with:
@@ -87,6 +85,6 @@ jobs:
             *) echo "Invalid package selection"; exit 1 ;;
           esac
           for package in "${selected[@]}"; do
-            npm stage publish "$ARCHIVE_DIR/openclientcheck-$package-$RELEASE_VERSION.tgz" --access public --tag latest --provenance --ignore-scripts
+            npm stage publish "$RUNNER_TEMP/openclientcheck-sdk/openclientcheck-$package-$RELEASE_VERSION.tgz" --access public --tag latest --provenance --ignore-scripts
           done
           echo "Review and approve the staged versions on npmjs.com. Approve web and server before their adapters." >> "$GITHUB_STEP_SUMMARY"
