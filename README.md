@@ -14,6 +14,8 @@ An open-source, self-hosted client attestation service for Cloudflare Workers. A
 
 ## Quick start
 
+[Try the live demo](https://openclientcheck-demo.yhlee.workers.dev/) to compare protected requests with and without client verification. No installation or account required.
+
 Requires Node.js 24.
 
 ```sh

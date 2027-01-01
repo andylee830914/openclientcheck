@@ -4,7 +4,13 @@ description: "Run OpenClientCheck locally and verify your first proof."
 slug: "quickstart"
 ---
 
-You need Node.js 24, npm, Git and access to the source repository.
+## Try the live demo
+
+Open the [public demo](https://openclientcheck-demo.yhlee.workers.dev/) to try real Turnstile verification without installing anything. Select **Send without verification** to see HTTP 401, then **Verify and send request** to complete the security check and see HTTP 200.
+
+The demo uses its own application and signing key, has no database or optional verification analytics, and is rate limited. It is for evaluation only, not for protecting your application. Deploy your own issuer for real integrations.
+
+You need Node.js 24, npm, Git and access to the source repository to run your own local issuer.
 
 ## Run the issuer
 
