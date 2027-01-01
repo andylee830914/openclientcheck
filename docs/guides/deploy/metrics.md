@@ -74,5 +74,11 @@ to the issuer's exchange, config and protected endpoints. For external
 API Workers import `withSettings` from `@openclientcheck/server` and pass
 `await withSettings(env)` instead of env into apiCheck on each request.
 A METRICS binding is still needed to write. Switching off collection does
-not delete existing events. Remove SETTINGS only after setting the static
+not delete existing events.
+
+When **Record website labels** is on, successful verification events use the
+one-based position of an allowed origin (for example, `site1` or `site2`) instead
+of its address. Unsuccessful events and requests without a matching label use
+`site0`. Keep the origin list order consistent across services that report to
+the same dataset so those labels retain their meaning. Remove SETTINGS only after setting the static
 flags to the desired values.
