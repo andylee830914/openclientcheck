@@ -3,19 +3,19 @@ import { Button, LayerCard, LayerDialog, Badge } from "@cloudflare/kumo";
 const actions = {
   initialize: [
     "Initialize keys",
-    "Preserve the existing signing key. If none exists, the issuer creates its first private key.",
+    "Keep the existing signing key, or create the first key if none exists.",
   ],
   stage: [
-    "Stage new key",
-    "Generate a new key pair and publish its public key. The issuer continues signing with the current key.",
+    "Prepare new key",
+    "Create a new key pair and make its public key available to your apps. New tokens are still signed with the current key.",
   ],
   activate: [
     "Activate new key",
-    "All apps will use the new signing key. Confirm that every verifier has refreshed its public key cache.",
+    "Start signing new tokens with the new key. Make sure your API services have refreshed their public keys. Existing tokens can still be verified.",
   ],
   retire: [
     "Retire old public key",
-    "Remove the retired key from JWKS. Confirm that every token signed by it has expired.",
+    "Remove the old public key. Make sure all tokens signed with it have expired first.",
   ],
 };
 export function Keys({ initial, api }) {
@@ -33,7 +33,7 @@ export function Keys({ initial, api }) {
       <LayerCard className="box">
         {state.denied
           ? "You do not have permission to manage signing keys."
-          : "Managed signing keys are not enabled. Check the KEY_ADMIN binding, rotation mode, and dedicated key database."}
+          : "Signing key management is not enabled. Follow the key management setup guide to enable rotation."}
       </LayerCard>
     );
   const [label, hint] = actions[state.nextOp] || [];
@@ -55,25 +55,25 @@ export function Keys({ initial, api }) {
   return (
     <LayerCard className="box">
       <div className="line">
-        <h2>JWT signing keys</h2>
+        <h2>Signing key status</h2>
         <Badge variant="outline">
           {
             {
-              empty: "Not initialized",
+              empty: "Not set up",
               ready: "Active",
-              staged: "New public key published",
-              overlap: "Rotation overlap",
+              staged: "New key ready",
+              overlap: "Both keys available",
             }[state.phase]
           }
         </Badge>
       </div>
       <p>
-        All apps on this issuer share the signing ring. Only public key IDs
-        appear below.
+        All apps use the same signing keys. Only public key IDs are shown
+        here, never private keys.
       </p>
       {[
-        ["Signing with", state.active],
-        [state.phase === "staged" ? "Staged" : "Retiring", state.secondary],
+        ["Current signing key", state.active],
+        [state.phase === "staged" ? "Next signing key" : "Previous signing key", state.secondary],
       ].map(
         ([title, id]) =>
           id && (
@@ -90,8 +90,8 @@ export function Keys({ initial, api }) {
           <p>{hint}</p>
           {wait > 0 && (
             <p role="timer">
-              Available from {new Date(state.after).toLocaleString("en-US")}{" "}
-              (remaining: {wait} seconds)
+              Available at {new Date(state.after).toLocaleString("en-US")}{" "}
+              ({wait} seconds remaining)
             </p>
           )}
           <Button
@@ -120,13 +120,13 @@ export function Keys({ initial, api }) {
         </>
       ) : (
         <p>
-          Initialized. Set KEY_MODE to managed on the issuer, deploy it, then
-          refresh.
+          Your signing keys are ready. Enable managed key mode in your
+          deployment settings and refresh to continue.
         </p>
       )}
       {error && (
         <p role="alert">
-          Operation not confirmed. Refresh to check the current state.
+          Could not confirm the change. Refresh to check the current key status.
         </p>
       )}
     </LayerCard>

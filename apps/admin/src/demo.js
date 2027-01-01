@@ -14,7 +14,13 @@ const registry = {
   managed: true,
   apps: [],
   tokens: [],
-  traffic: { profiles: DEFAULT_TRAFFIC_PROFILES, ceilings: DEFAULT_CEILINGS },
+  traffic: {
+    // Simulate metadata whose object keys arrive in an arbitrary order.
+    profiles: Object.fromEntries(
+      Object.entries(DEFAULT_TRAFFIC_PROFILES).reverse(),
+    ),
+    ceilings: DEFAULT_CEILINGS,
+  },
 };
 let prefs = { enabled: true, sites: false, playground: true, editable: true };
 export function demo(path, value) {

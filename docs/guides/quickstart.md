@@ -16,7 +16,7 @@ npm run setup
 npm run dev
 ```
 
-Open [http://localhost:8787](http://localhost:8787) exactly. Select **Call without token** to confirm HTTP 401. Then select **Verify & call API** to confirm HTTP 200.
+Open [http://localhost:8787](http://localhost:8787) exactly. Select **Send without verification** to confirm HTTP 401. Then select **Verify and send request** to confirm HTTP 200.
 
 The development setup uses Cloudflare's test Turnstile keys. The real Turnstile script still needs network access. Do not expose the local server publicly or use these keys in production.
 

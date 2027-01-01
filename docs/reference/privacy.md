@@ -13,13 +13,16 @@ These controls support a GDPR assessment. They do not establish compliance.
 | Cloudflare                | Network services and Turnstile still process network and browser signals. Cloudflare acts as processor for protection and controller for improving detection. Review its separate notices and retention.                                                                                                                                                                                  |
 | Optional Analytics Engine | One timestamped point per recorded decision. Fixed stage, result, mode, route number and site number. No IP, URL, raw hostname, user agent, token, JTI or account ID in the payload. Provider retention is three months. The 24-hour report does not shorten it.                                                                                                                          |
 
-Set METRICS_ENABLED to "false" or remove the binding on every participating
-Worker to stop new events. This does not erase stored events. Leave analytics
+Turn off **Collect verification events** in the admin console for services
+sharing its settings. Where shared settings are not used, set METRICS_ENABLED
+to "false" or remove the binding on every participating Worker to stop new
+events. This does not erase stored events. Leave analytics
 off if the retention period or transfer terms do not fit. Workers Observability
 is disabled in the supplied configs. Independently review platform logs,
 Logpush, downstream API logs, browser monitoring and exported reports.
 
-METRICS_SITES defaults off. Only enable with "true" after reviewing necessity.
+**Record website labels** (METRICS_SITES in deployment configuration) is off by
+default. Enable it only if you need to distinguish traffic from allowed sites.
 site1 means the first allowed origin, in configuration order, for successfully
 issued or verified tokens only. Keep that ordering identical across Workers.
 Never allocate sites or routes to individuals. Low-volume timestamps and

@@ -4,6 +4,59 @@ description: "Install a separate, Access-protected administration Worker."
 slug: "deploy/admin"
 ---
 
+## Use the admin console
+
+The console has four sections:
+
+| Section | What you can do |
+| --- | --- |
+| Analytics | Review request counts, success rates, and common verification failures. |
+| Applications | Register apps, manage allowed website origins, configure verification, and select a traffic profile. |
+| Keys | Prepare, activate, and retire signing keys. |
+| Settings | Turn analytics, website labels, and the public API playground on or off. |
+
+### Register an app
+
+Set up an app's verification credentials on the issuer first. For Turnstile,
+use a dedicated widget and follow [Manage additional apps](managed.md#manage-additional-apps).
+Open **Applications**, enter a unique **App ID**, then add **Allowed website
+origins**. Press Enter to add each website or paste comma- or newline-separated
+origins together. Remove a website with its tag's remove button. Use exact
+origins such as `https://app.example.com` (including a non-default port if
+needed), without paths or trailing slashes. HTTP is accepted only for local
+development on localhost or 127.0.0.1.
+
+- **Verification provider:** choose Turnstile or your configured custom provider.
+- **Token lifetime:** how long reusable verification tokens remain valid.
+  **Refresh tokens automatically by default** requests renewal around halfway through
+  that lifetime while an SDK client is active.
+- **Traffic profile:** choose one of the built-in levels from Low to Maximum.
+  See [Traffic and cost protection](traffic.md) for the per-minute limits.
+- **API protection mode:** Enforce rejects failed checks. Monitor checks without
+  blocking regular requests that fail verification. Use Monitor only while
+  testing an integration that already has its own protection. Limited-use tokens
+  still require verification. Your backend must use a compatible guard to honor
+  the app's managed policy; a standalone verifier does not change its behavior
+  when this setting changes.
+- **Enable app:** disabling an app stops new tokens from being issued, not the
+  offline verification of previously issued tokens.
+- **Allow debug tokens:** use only for controlled development and testing.
+  Saving changes revokes the app's existing debug tokens.
+
+### Analytics and settings
+
+Analytics estimates verification attempts, not unique visitors. **Collect
+verification events** enables reporting for services sharing the settings
+storage. **Record website labels** optionally records a numbered label for
+successful verifications instead of the website address. Cloudflare retains
+these analytics records for three months; switching off collection does not
+delete past records. The **Enable playground** switch controls the optional
+public test page and test endpoint without disabling your apps.
+
+Review [verification analytics](metrics.md) and [privacy](../../reference/privacy.md)
+before enabling collection. For the managed signing workflow, see
+[signing key rotation](keys.md).
+
 ## Guided installation
 
 The public Deploy to Cloudflare flow installs the issuer only. Cloudflare

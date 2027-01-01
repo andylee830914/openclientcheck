@@ -24,7 +24,7 @@ try {
     { width: 1280, height: 800 },
     { width: 390, height: 844 },
   ]) {
-    const page = await browser.newPage({ viewport });
+    const page = await browser.newPage({ viewport, hasTouch: viewport.width < 500 });
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
     await page.goto("http://127.0.0.1:5201");
@@ -48,14 +48,36 @@ try {
       });
       await option.waitFor();
     }
+    assert.deepEqual(
+      await page.getByRole("option").allTextContents(),
+      ["Low · 120 / IP · 300 / app", "Standard · 600 / IP · 1,200 / app",
+        "High · 1,500 / IP · 3,000 / app", "Very High · 3,000 / IP · 6,000 / app",
+        "Maximum · 6,000 / IP · 12,000 / app"],
+    );
     await page.getByRole("option", { name: /^Very High/ }).click();
     await page
       .getByLabel("App ID", { exact: true })
       .fill("test-" + viewport.width);
-    await page
-      .getByLabel("Allowed origins (comma-separated)")
-      .fill("https://app.example");
+    const origin = page.getByRole("textbox", { name: "Allowed website origins" });
+    await origin.fill("https://app.example");
+    await origin.press("Enter");
+    await origin.evaluate((node) => {
+      const clipboardData = new DataTransfer();
+      clipboardData.setData("text/plain", "https://app.example,https://second.example\nhttps://remove.example");
+      node.dispatchEvent(new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true }));
+    });
+    await page.getByRole("button", { name: "Remove https://remove.example" }).click();
+    assert.equal(await page.getByRole("button", { name: "Remove https://app.example" }).count(), 1);
+    await origin.fill("https://bad.example/path");
+    await origin.press("Enter");
+    assert.equal(await origin.getAttribute("aria-invalid"), "true");
     await page.getByRole("button", { name: "Register app" }).click();
+    assert.equal(await page.getByText("No apps registered.").count(), 1);
+    await origin.fill("https://third.example");
+    // A pending valid origin must be included when the form is submitted.
+    const submit = page.getByRole("button", { name: "Register app" });
+    if (viewport.width < 500) await submit.tap();
+    else await submit.click();
     await page
       .getByText(
         "test-" + viewport.width + " · turnstile · 1800 sec · Very High",
@@ -63,6 +85,10 @@ try {
       )
       .waitFor();
     await page.getByRole("button", { name: "Edit", exact: true }).click();
+    await page.getByRole("button", { name: "Remove https://app.example" }).waitFor();
+    await page.getByRole("button", { name: "Remove https://second.example" }).waitFor();
+    await page.getByRole("button", { name: "Remove https://third.example" }).waitFor();
+    assert.equal(await page.getByRole("button", { name: "Remove https://remove.example" }).count(), 0);
     await selection.click();
     await page.getByRole("option", { name: /^Maximum/ }).click();
     await page.getByRole("button", { name: "Save changes" }).click();
@@ -138,6 +164,18 @@ try {
     const checked = page.getByRole("switch", { name: "Enable app" });
     const unchecked = page.getByRole("switch", { name: "Allow debug tokens" });
     await checked.waitFor();
+    const fieldStyle = (name) =>
+      page.getByText(name, { exact: true }).evaluate((element) => ({
+        size: getComputedStyle(element).fontSize,
+        weight: getComputedStyle(element).fontWeight,
+      }));
+    const appIdStyle = await fieldStyle("App ID");
+    assert.deepEqual(await fieldStyle("Verification provider"), appIdStyle);
+    assert.deepEqual(await fieldStyle("API protection mode"), appIdStyle);
+    await page.getByRole("tab", { name: "Monitor", exact: true }).click();
+    await page.getByText(/Monitor checks regular requests/).waitFor();
+    await page.getByRole("tab", { name: "Enforce", exact: true }).click();
+    await page.getByText("Enforce blocks requests that fail verification.").waitFor();
     await checkTabs();
     const readSwitch = (el) =>
       el.evaluate((button) => ({

@@ -44,14 +44,17 @@ const msgs = {
   missing: "Missing token",
   invalid: "Invalid token",
   expired: "Expired token",
-  origin: "Origin mismatch",
-  challenge: "Challenge failed",
+  origin: "Website mismatch",
+  challenge: "Security check failed",
   rate_limit: "Rate limited",
-  hostname: "Hostname mismatch",
-  action: "Action mismatch",
-  provider: "Provider error",
+  hostname: "Verification hostname mismatch",
+  action: "Verification action mismatch",
+  provider: "Verification provider error",
   unavailable: "Verification unavailable",
   invalid_request: "Invalid request",
+  method: "Request method not allowed",
+  size: "Request too large",
+  configuration: "Configuration error",
 };
 function Stats({ report }) {
   const [stage, set] = useState("api");
@@ -167,12 +170,13 @@ function Stats({ report }) {
         <p>
           {report.metricsAvailable === false
             ? "Analytics is not configured for this installation. App and signing-key management remain available."
-            : "No data for this period. Enable metrics and send requests."}
+            : "No activity in this period. Turn on analytics in Settings and send a test request."}
         </p>
       )}
       <small>
-        Estimates use sampling weights and local time. Monitor mode applies to
-        regular requests only; limited-use tokens always require verification.
+        Request counts are estimates. Times are shown in your local time.
+        Monitor mode allows regular requests even if verification fails.
+        Limited-use tokens still require verification.
       </small>
     </>
   );
@@ -194,7 +198,7 @@ function Settings({ initial }) {
           playground: draft.playground !== false,
         }),
       );
-      show(dev ? "Demo settings updated" : "Saved; waiting for KV propagation");
+      show(dev ? "Demo settings updated" : "Settings saved. Changes may take a moment to take effect.");
     } catch {
       show("Could not save. Try again.");
     }
@@ -212,18 +216,19 @@ function Settings({ initial }) {
             }
           />
           <p>
-            Applies to services using the same KV namespace. Disabling
-            collection does not delete existing events.
+            Track successful and failed verifications across services sharing
+            these settings. Turning this off stops new records; past records
+            remain available until they expire.
           </p>
           <Switch
-            label="Record origin labels"
+            label="Record website labels"
             disabled={!draft.enabled}
             checked={draft.sites}
             onCheckedChange={(sites) => change({ ...draft, sites })}
           />
           <p>
-            Only successful events include an allowlist index. Keep the origin
-            order consistent across services.
+            Record which allowed website each successful verification came
+            from, using a numbered label instead of its address.
           </p>
           <hr />
           <h2>API playground</h2>
@@ -233,8 +238,8 @@ function Settings({ initial }) {
             onCheckedChange={(playground) => change({ ...draft, playground })}
           />
           <p>
-            Controls the public test page and its test API only. Token issuance,
-            application verification, and public signing keys remain available.
+            Turn the public API test page on or off. This does not interrupt
+            verification for your apps.
           </p>
           <div className="line">
             <Button
@@ -249,16 +254,15 @@ function Settings({ initial }) {
         </>
       ) : (
         <p>
-          Settings are managed by Wrangler. Bind the same SETTINGS KV namespace
-          to the admin and issuer to edit them here.
+          These settings are managed in your deployment configuration.
+          Enable shared settings storage to make changes here.
         </p>
       )}
       <hr />
-      <h2>Data retention</h2>
+      <h2>How long data is kept</h2>
       <p>
-        Analytics Engine retains events for three months. Events contain
-        timestamps and outcomes, not IP addresses, raw hostnames, URLs, or
-        tokens.
+        Cloudflare keeps verification records for three months. These records
+        do not include IP addresses, website addresses, or verification tokens.
       </p>
     </LayerCard>
   );
@@ -367,8 +371,8 @@ function App() {
         )}
         {state.error ? (
           <p role="alert">
-            Could not load data. Check your sign-in and service configuration,
-            then refresh.
+            Could not load this page. Refresh and try again. If the problem
+            continues, check your sign-in and deployment settings.
           </p>
         ) : state.page !== page ? (
           <p>Loading…</p>

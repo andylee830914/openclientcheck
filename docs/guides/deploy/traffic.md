@@ -7,10 +7,11 @@ slug: "deploy/traffic"
 OpenClientCheck is designed for both Workers Free and Paid without requiring
 Durable Objects, KV, a paid WAF plan, or per-request database counters.
 
-## Capacity profiles
+## Traffic profiles
 
 The five profiles are available in both Simple and Managed mode. Standard is
-the default regardless of plan. Values are requests per minute, **per
+the default regardless of plan. In the admin console, open **Applications**
+and select a **Traffic profile** from Low to Maximum. Values are requests per minute, **per
 Cloudflare location**, not strict global quotas.
 
 | Profile   | Per app and IP | Per app |
@@ -26,7 +27,10 @@ IP per minute and 12,000 total per minute per location by default. These
 ceilings apply before database/provider work, including malformed input. The
 selected profile applies to exchange attempts for a known app, before
 Siteverify or key operations; it counts attempts, not just successful proofs.
-A shared IP is not by itself evidence of abuse. Turnstile Managed mode makes
+A shared IP is not by itself evidence of abuse. For example, a thousand
+attendees sharing one public IP and requesting tokens within one minute
+would exceed Standard's per-IP limit of 600. High allows 1,500 attempts for
+that app and IP at a location. Allow headroom for retries and other requests. Turnstile Managed mode makes
 the actual browser-risk decision; Siteverify must accept a fresh single-use
 challenge, exact hostname and action. There is no fail-open issuance.
 
