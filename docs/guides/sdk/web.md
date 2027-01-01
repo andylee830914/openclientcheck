@@ -4,6 +4,14 @@ description: "Acquire client proofs and integrate Turnstile without handling wid
 slug: "sdk/web"
 ---
 
+## Install
+
+```sh
+npm install @openclientcheck/web
+```
+
+[`@openclientcheck/web`](https://www.npmjs.com/package/@openclientcheck/web) is available on npm.
+
 ## Initialize the client
 
 ```js

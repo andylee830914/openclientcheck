@@ -4,6 +4,12 @@ description: "Pin and validate the issuer, application and origin in your API."
 slug: "sdk/server"
 ---
 
+Install [`@openclientcheck/server`](https://www.npmjs.com/package/@openclientcheck/server) in your API project.
+
+```sh
+npm install @openclientcheck/server
+```
+
 Create one verifier instance per protected application and reuse it across requests.
 
 ```js
@@ -49,7 +55,11 @@ Use [limited-use proofs](limited-use.md) for replay-sensitive actions, and enfor
 
 ## Hono middleware
 
-The Hono adapter supports Hono 4.13.28 and later 4.x releases.
+The [`@openclientcheck/hono`](https://www.npmjs.com/package/@openclientcheck/hono) adapter supports Hono 4.13.28 and later 4.x releases. It includes the matching server SDK.
+
+```sh
+npm install @openclientcheck/hono hono@^4.13.28
+```
 
 ```ts
 import { Hono } from "hono";

@@ -22,7 +22,9 @@ verify imports without workspace links. The output directory must be empty.
 Inspect the tarballs before publishing. Keep package versions aligned and
 update the release notes under [releases](releases/).
 
-## First release (one time)
+## First release (completed for v0.8.0)
+
+The four SDKs are now available on npm and the [v0.8.0 release](https://github.com/andylee830914/openclientcheck/releases/tag/v0.8.0) is published. Do not repeat first-release commands for an existing version. The following procedure is retained for reference.
 
 The npm organization must exist, the maintainer must have publish access,
 and the npm account must have 2FA enabled. New packages cannot be configured
@@ -76,4 +78,4 @@ and use the single-package input only for missing stages. Never blindly
 rerun all packages after a partial failure.
 
 Record the release in the version's separate notes and GitHub release.
-Update the SDK install instructions when the initial release is public.
+Confirm that SDK installation guides and the public release links remain current.

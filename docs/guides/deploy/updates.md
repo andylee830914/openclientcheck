@@ -9,6 +9,8 @@ slug: "deploy/updates"
 Deploy to Cloudflare creates an independent repository, not a fork. Do not run
 the deploy button again to upgrade an existing installation.
 
+Use the [latest stable release](https://github.com/andylee830914/openclientcheck/releases/latest) for production updates.
+
 If the imported repository does not contain the Sync Upstream workflow, copy
 `deploy/sync-upstream-entry.yml` to `.github/workflows/sync-upstream.yml` from
 the reviewed upstream source, together with `scripts/sync-upstream.js`.
@@ -39,6 +41,18 @@ upstream workflow changes separately; the installed workflow is not
 automatically overwritten. For a failed update, review the conflict rather
 than replacing the installation with a fresh copy. Rolling back code does
 not roll back database migrations.
+
+## Update SDKs in your application
+
+The issuer and the SDKs are released separately. When updating an issuer, review its release notes and update the npm dependencies used by your application. For example, to install an exact matching version:
+
+```sh
+npm install @openclientcheck/web@0.8.0
+# In your API project:
+npm install @openclientcheck/server@0.8.0
+```
+
+For Firebase or Hono integrations, update `@openclientcheck/firebase` or `@openclientcheck/hono` instead. The adapters include matching SDK dependencies. Test token acquisition and verification before rolling out.
 
 ## Local review
 

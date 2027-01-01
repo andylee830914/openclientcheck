@@ -14,8 +14,10 @@ You need Node.js 24, npm, Git and access to the source repository to run your ow
 
 ## Run the issuer
 
+Use a [stable release](https://github.com/andylee830914/openclientcheck/releases/latest) of the issuer. The command below uses `v0.8.0`.
+
 ```sh
-git clone https://github.com/andylee830914/openclientcheck.git
+git clone --branch v0.8.0 https://github.com/andylee830914/openclientcheck.git
 cd openclientcheck
 npm ci
 npm run setup
@@ -30,33 +32,38 @@ The setup command creates `deploy/.dev.vars` with a local signing key and refuse
 
 ## Install the SDKs
 
-After the first public npm release, install the packages your application needs:
+Install the SDKs from the public npm registry in your own project. Use Node.js 24 and keep the issuer and SDK versions compatible.
+
+For a standalone web app:
 
 ```sh
 npm install @openclientcheck/web
-npm install @openclientcheck/server
-# Optional adapters (install only if used).
-npm install @openclientcheck/firebase
-npm install @openclientcheck/hono
 ```
 
-Before publication, or to evaluate an unreleased source revision, build and
-verify local tarballs from the repository:
+For an API that verifies tokens:
 
 ```sh
-npm ci
-npm run sdk:pack -- --output ./sdk-artifacts
+npm install @openclientcheck/server
 ```
 
-Install matching tarballs together when dependencies refer to each other.
-Use matching issuer and verifier versions.
+If you use Firebase App Check or Hono, install the corresponding adapter instead:
+
+```sh
+# Firebase App Check adapter
+npm install @openclientcheck/firebase firebase@^13.5.0
+# Hono middleware
+npm install @openclientcheck/hono hono@^4.13.28
+```
+
+The adapters install their matching OpenClientCheck SDK dependencies automatically.
+For an exact version, append `@0.8.0` to the OpenClientCheck package name.
 
 | Package | Purpose |
 | --- | --- |
-| `@openclientcheck/web` | Browser verification |
-| `@openclientcheck/server` | Backend JWT verification |
-| `@openclientcheck/firebase` | Firebase App Check SDK adapter |
-| `@openclientcheck/hono` | Hono middleware |
+| [`@openclientcheck/web`](https://www.npmjs.com/package/@openclientcheck/web) | Browser verification |
+| [`@openclientcheck/server`](https://www.npmjs.com/package/@openclientcheck/server) | Backend JWT verification |
+| [`@openclientcheck/firebase`](https://www.npmjs.com/package/@openclientcheck/firebase) | Firebase App Check SDK adapter |
+| [`@openclientcheck/hono`](https://www.npmjs.com/package/@openclientcheck/hono) | Hono middleware |
 
 ## Next steps
 

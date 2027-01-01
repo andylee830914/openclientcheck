@@ -4,6 +4,14 @@ description: "Use Firebase's official CustomProvider with an OpenClientCheck iss
 slug: "sdk/firebase"
 ---
 
+## Install
+
+```sh
+npm install @openclientcheck/firebase firebase@^13.5.0
+```
+
+The [`@openclientcheck/firebase`](https://www.npmjs.com/package/@openclientcheck/firebase) adapter includes the matching browser SDK.
+
 ## Initialize a dedicated App Check instance
 
 ```js

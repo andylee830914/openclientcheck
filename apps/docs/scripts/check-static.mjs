@@ -82,6 +82,14 @@ assert.ok(homepage.includes("data-occ-live-demo"), "Homepage must contain the em
 assert.ok(homepage.includes("data-signature-algorithm") && homepage.includes("data-signature-size") && homepage.includes("Post-quantum"), "Verified token signature details must be present in the demo markup");
 assert.ok(!homepage.match(/<iframe\b[^>]*openclientcheck-demo/), "Demo must use the native SDK, not an iframe");
 assert.ok(homepage.includes("https://openclientcheck-demo.andylee.tw/"), "Standalone fallback must be available");
+for (const name of ["web", "server", "firebase", "hono"]) {
+  assert.ok(homepage.includes(`https://www.npmjs.com/package/@openclientcheck/${name}`), `Missing public npm link: ${name}`);
+}
+const quickstartMarkdown = readFileSync(resolve(dist, "quickstart/index.md"), "utf8");
+for (const name of ["web", "server", "firebase", "hono"]) {
+  assert.ok(quickstartMarkdown.includes(`npm install @openclientcheck/${name}`), `Missing registry install command: ${name}`);
+}
+assert.ok(!quickstartMarkdown.includes("After the first public npm release"), "Quickstart must reflect the public release");
 const firebasePage = readFileSync(resolve(dist, "sdk/firebase/index.html"), "utf8");
 assert.ok(firebasePage.includes("<title>Firebase App Check adapter | OpenClientCheck</title>"));
 assert.ok(!readFileSync(resolve(dist, "llms-full.txt"), "utf8").includes("AI-friendly OpenClientCheck · proposal"), "Maintainer proposal must not be published");
