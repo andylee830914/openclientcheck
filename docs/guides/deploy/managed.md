@@ -140,9 +140,12 @@ single-app issuer:
    API backends must pin the intended audience independently of client input.
    The dashboard can filter newly recorded events by app. Disabling an app stops new issuance,
    not offline verification of already issued tokens.
-4. Optionally set isTokenAutoRefreshEnabled to true on createClientCheck.
-   After the first successful getToken the SDK refreshes around half the lifetime with jitter.
-   Call stop() on teardown. A failed background attempt may retry with bounded backoff while an existing token remains valid.
+4. Optionally set `isTokenAutoRefreshEnabled: true` on `createClientCheck`
+   to prefetch at initialization and renew around half the lifetime with jitter.
+   Set it to false for on-demand verification, or omit it to follow the issuer's
+   renewal policy after the first successful exchange. Call `stop()` on teardown.
+   A failed background renewal may retry with bounded backoff while an existing token
+   remains valid.
 
 For the native migration and configuration details, see [configuration reference](../../reference/configuration.md).
 

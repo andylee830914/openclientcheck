@@ -33,7 +33,8 @@ try {
 }
 ```
 
-The SDK lazily discovers configuration and loads Turnstile. Await the token before sending the request. If verification fails or the user cancels, abort the protected request.
+By default, the SDK lazily discovers configuration and loads Turnstile when
+you first request a token. Await the token before sending the request. If verification fails or the user cancels, abort the protected request.
 
 ## Options and behavior
 
@@ -61,8 +62,23 @@ callback; the built-in Turnstile modal is not used with them.
 Proofs and tokens are never put in URLs.
 
 Concurrent regular calls share one exchange. The regular token is cached in
-memory (30 minutes by default); force refresh bypasses that cache. Auto-refresh
-is opt-in or inherits issuer policy and uses jitter around half the lifetime.
+memory (30 minutes by default); force refresh bypasses that cache.
+
+Choose when the SDK verifies the client:
+
+- `isTokenAutoRefreshEnabled: true`: starts verification when the SDK is
+  initialized, then renews in the background around half the token lifetime.
+  An immediate `getToken()` joins the same exchange.
+- `isTokenAutoRefreshEnabled: false`: only obtains tokens when requested;
+  it never schedules background renewal.
+- Omit the option (default): no startup requests; after the first successful
+  exchange, follow the issuer's auto-refresh policy.
+
+The explicit opt-in matches Firebase App Check's eager initialization behavior.
+The Firebase adapter delegates initialization and renewal to the Firebase SDK.
+Every protected request must still await `getToken()`, even with prefetching.
+If initial background verification fails, the next explicit request can retry
+subject to the exchange cooldown. Renewal uses jitter to spread traffic.
 A 429 or temporary failure creates a bounded cooldown; subsequent calls do not
 start another challenge while the cooldown is active. Handle
 `ClientCheckRetryError` (status, retryAfterMs) without retrying sooner. An

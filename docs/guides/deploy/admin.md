@@ -28,8 +28,10 @@ development on localhost or 127.0.0.1.
 
 - **Verification provider:** choose Turnstile or your configured custom provider.
 - **Token lifetime:** how long reusable verification tokens remain valid.
-  **Refresh tokens automatically by default** requests renewal around halfway through
-  that lifetime while an SDK client is active.
+  **Refresh tokens automatically by default** enables renewal around halfway
+  through that lifetime after the first token exchange. An explicit SDK
+  auto-refresh option overrides this policy; setting it to true also starts
+  verification at initialization.
 - **Traffic profile:** choose one of the built-in levels from Low to Maximum.
   See [Traffic and cost protection](traffic.md) for the per-minute limits.
 - **API protection mode:** Enforce rejects failed checks. Monitor checks without
