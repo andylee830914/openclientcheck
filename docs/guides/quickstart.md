@@ -28,18 +28,28 @@ The development setup uses Cloudflare's test Turnstile keys. The real Turnstile 
 
 The setup command creates `deploy/.dev.vars` with a local signing key and refuses to overwrite it. Keep the file private. If you previously generated a root `.dev.vars`, move it to `deploy/.dev.vars` instead of regenerating your key.
 
-## Install preview SDKs
+## Install the SDKs
 
-From the source checkout:
+After the first public npm release, install the packages your application needs:
 
 ```sh
-npm run pack:check
-npm pack --workspaces
+npm install @openclientcheck/web
+npm install @openclientcheck/server
+# Optional adapters (install only if used).
+npm install @openclientcheck/firebase
+npm install @openclientcheck/hono
 ```
 
-The SDK packages are developer previews and are not published to npm. Install matching tarballs from the source checkout.
+Before publication, or to evaluate an unreleased source revision, build and
+verify local tarballs from the repository:
 
-Install the generated tarballs together when their dependencies refer to each other. Use matching issuer and verifier versions.
+```sh
+npm ci
+npm run sdk:pack -- --output ./sdk-artifacts
+```
+
+Install matching tarballs together when dependencies refer to each other.
+Use matching issuer and verifier versions.
 
 | Package | Purpose |
 | --- | --- |

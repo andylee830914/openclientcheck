@@ -29,4 +29,4 @@ Edit only the plain Markdown pages in `docs/guides` and `docs/reference`. The we
 
 ## Release review
 
-Review Git history for credentials/private content, dependencies and licensing; verify release tags and package names. Keep source private and npm packages unpublished until publication is authorized. Release notes go under [releases](releases/), not in the root README. Keep the independently deployed staging environment separate from production.
+Review Git history for credentials/private content, dependencies and licensing; verify release tags and package names. [Follow the SDK release checklist](npm-release.md) before publishing. Never publish packages automatically from regular CI. Release notes go under [releases](releases/), not in the root README. Keep the independently deployed staging environment separate from production.

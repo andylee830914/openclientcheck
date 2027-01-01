@@ -20,3 +20,4 @@ edgecheck-signing-key.json
 # Generated, installation-specific Admin configuration
 wrangler.admin.*.local.json
 wrangler.admin.*.local.json.*
+/sdk-artifacts/

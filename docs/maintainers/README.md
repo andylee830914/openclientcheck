@@ -5,6 +5,7 @@ These notes are visible to anyone with repository access, including public reade
 - [Local development and verification](development.md)
 - [Earlier preview upgrade](preview-upgrade.md)
 - [Agent access proposal](agent-access.md) (research; not implemented)
+- [SDK release checklist](npm-release.md)
 - [Release notes](releases/)
 - [Documentation site](../../apps/docs/README.md)
 

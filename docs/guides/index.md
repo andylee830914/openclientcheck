@@ -10,7 +10,7 @@ OpenClientCheck is an open-source, self-hosted client attestation service built 
 
 It is an alternative to Firebase App Check for web apps and custom backends. Use the standalone browser SDK, or integrate the [Firebase App Check JavaScript SDK](sdk/firebase.md) through its custom provider. OpenClientCheck does not issue tokens accepted by Firebase services or replace native device attestation.
 
-**Developer preview.** The npm SDKs are not published yet. Follow the [Quickstart](quickstart.md) to evaluate matching issuer and SDK versions.
+Follow the [Quickstart](quickstart.md) to install matching issuer and SDK versions.
 
 ## Get started
 

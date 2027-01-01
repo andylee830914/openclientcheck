@@ -31,4 +31,4 @@ jobs:
           WRANGLER_SEND_METRICS: "false"
       - run: npm run admin:build
       - run: npm run staging:build
-      - run: npm run pack:check
+      - run: npm run sdk:pack
