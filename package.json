@@ -19,6 +19,7 @@
     "typecheck": "tsc --noEmit --project tsconfig.sdk.json",
     "pack:check": "npm pack --workspaces --dry-run --ignore-scripts",
     "test:browser": "node tests/browser/firebase.mjs",
+    "test:browser:demo": "node tests/browser/demo-signatures.mjs",
     "staging:plan": "node scripts/staging-plan.js",
     "staging:secrets": "node scripts/staging-secrets.js",
     "staging:build": "vite build --config examples/staging/vite.config.js",
