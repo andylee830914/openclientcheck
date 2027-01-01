@@ -63,22 +63,22 @@
     }
   </style>
   <header><b>✓</b> OPENCLIENTCHECK</header>
-  <h1>Try a protected API.</h1>
+  <h1>Try API protection.</h1>
   <p>
-    Compare the same request with and without a browser check. No account
-    required.
+    Send the same test request with and without client verification. No
+    account needed.
   </p>
   <section>
     <code>GET &nbsp; /protected</code>
     <p id="mode"></p>
-    <button id="check">Verify &amp; call API</button
-    ><button id="skip">Call without token</button>
+    <button id="check">Verify and send request</button
+    ><button id="skip">Send without verification</button>
     <pre id="out" aria-live="polite">Ready</pre>
   </section>
   <footer>CLOUDFLARE WORKERS + TURNSTILE</footer>
   <p>
-    Verify loads Cloudflare Turnstile to check for automated activity.
-    Cloudflare processes network and browser signals.
+    The security check uses Cloudflare Turnstile. Cloudflare processes network
+    and browser signals to detect automated activity.
     <a
       href="https://www.cloudflare.com/turnstile-privacy-policy/"
       rel="noreferrer"
@@ -98,16 +98,16 @@
       const cfg = await (await fetch("/config" + location.search)).json();
       if (cfg.provider === "custom")
         throw Error(
-          "Use the custom app SDK to supply a proof. This demo requires Turnstile.",
+          "This playground requires Turnstile. To test a custom provider, use your app's SDK.",
         );
-      if (!cfg.siteKey) throw Error("Check Worker settings");
+      if (!cfg.siteKey) throw Error("This app is not configured for verification. Check its Turnstile settings.");
       document.querySelector("#mode").textContent =
         location.hostname === "localhost"
           ? "Local test keys · simulated verification"
           : cfg.appId;
       document.querySelector("#stats").textContent = cfg.metrics
-        ? "Security events are retained for three months in Cloudflare Analytics Engine."
-        : "Optional security metrics are off.";
+        ? "Verification records are kept by Cloudflare for three months."
+        : "Verification analytics is off.";
       const client = createClientCheck(cfg);
       document.querySelector("#skip").onclick = () => call({});
       document.querySelector("#check").onclick = async () => {

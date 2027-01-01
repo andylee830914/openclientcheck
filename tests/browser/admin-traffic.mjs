@@ -138,6 +138,18 @@ try {
     const checked = page.getByRole("switch", { name: "Enable app" });
     const unchecked = page.getByRole("switch", { name: "Allow debug tokens" });
     await checked.waitFor();
+    const fieldStyle = (name) =>
+      page.getByText(name, { exact: true }).evaluate((element) => ({
+        size: getComputedStyle(element).fontSize,
+        weight: getComputedStyle(element).fontWeight,
+      }));
+    const appIdStyle = await fieldStyle("App ID");
+    assert.deepEqual(await fieldStyle("Verification provider"), appIdStyle);
+    assert.deepEqual(await fieldStyle("API protection mode"), appIdStyle);
+    await page.getByRole("tab", { name: "Monitor", exact: true }).click();
+    await page.getByText(/Monitor records verification results/).waitFor();
+    await page.getByRole("tab", { name: "Enforce", exact: true }).click();
+    await page.getByText("Enforce blocks requests that fail verification.").waitFor();
     await checkTabs();
     const readSwitch = (el) =>
       el.evaluate((button) => ({

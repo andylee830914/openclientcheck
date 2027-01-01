@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import {
   Tabs,
+  Field,
   Input,
   LayerCard,
   Switch,
@@ -29,9 +30,11 @@ export function Apps({ initial, api }) {
   if (!data.managed)
     return (
       <LayerCard className="box">
-        <h2>Single-app mode</h2>Settings are managed by the Worker
-        configuration. Apply D1 migrations and bind DB to both Workers to manage
-        multiple apps.
+        <h2>Single-app mode</h2>
+        <p>
+          Your app is managed in the deployment configuration. To manage multiple
+          apps here, set up a shared application database using the deployment guide.
+        </p>
       </LayerCard>
     );
   const change = (d) => {
@@ -57,7 +60,7 @@ export function Apps({ initial, api }) {
       show("Updated");
     } catch {
       show(
-        "Update failed. Check the origins or refresh to confirm the settings.",
+        "Could not update the app. Check the app settings and try again.",
       );
     } finally {
       lock(false);
@@ -66,7 +69,7 @@ export function Apps({ initial, api }) {
   return (
     <>
       <LayerCard className="box">
-        <h2>{draft.revision ? "Edit application" : "Register application"}</h2>
+        <h2>{draft.revision ? "Edit app" : "Register app"}</h2>
         <form
           className="appform"
           onSubmit={(e) => {
@@ -87,23 +90,25 @@ export function Apps({ initial, api }) {
             value={draft.origins}
             onChange={(e) => edit({ ...draft, origins: e.target.value })}
           />
-          <div>Attestation provider</div>
-          <Tabs
-            className="w-fit max-w-full justify-self-start"
-            aria-label="Attestation provider"
-            value={draft.provider}
-            onValueChange={(provider) => edit({ ...draft, provider })}
-            tabs={[
-              { value: "turnstile", label: "Turnstile" },
-              { value: "custom", label: "Custom provider" },
-            ]}
-          />
-          {draft.provider === "custom" && (
-            <small>
-              Configure the CUSTOM_PROVIDER service binding and pin the custom
-              provider in your backend verifier.
-            </small>
-          )}
+          <Field
+            label="Verification provider"
+            description={
+              draft.provider === "custom"
+                ? "Set up your custom verification provider and configure your backend to accept its tokens before enabling this app."
+                : undefined
+            }
+          >
+            <Tabs
+              className="w-fit max-w-full justify-self-start"
+              aria-label="Verification provider"
+              value={draft.provider}
+              onValueChange={(provider) => edit({ ...draft, provider })}
+              tabs={[
+                { value: "turnstile", label: "Turnstile" },
+                { value: "custom", label: "Custom provider" },
+              ]}
+            />
+          </Field>
           <Input
             label="Token lifetime (120–3600 seconds)"
             type="number"
@@ -113,7 +118,7 @@ export function Apps({ initial, api }) {
             onChange={(e) => edit({ ...draft, ttl: Number(e.target.value) })}
           />
           <Switch
-            label="Auto-refresh at half the token lifetime by default"
+            label="Refresh tokens automatically by default"
             checked={draft.refresh}
             onCheckedChange={(refresh) => edit({ ...draft, refresh })}
           />
@@ -132,27 +137,34 @@ export function Apps({ initial, api }) {
             disabled={!data.traffic}
             description={
               data.traffic
-                ? `Requests/minute per Cloudflare location. Issuer ceilings: ${data.traffic.ceilings.ip.toLocaleString("en-US")} / IP and ${data.traffic.ceilings.issuer.toLocaleString("en-US")} total.`
-                : "Sync the issuer configuration with the Admin installer to show actual limits."
+                ? `Requests per minute at each Cloudflare location. Maximum for this deployment: ${data.traffic.ceilings.ip.toLocaleString("en-US")} per IP and ${data.traffic.ceilings.issuer.toLocaleString("en-US")} across all apps.`
+                : "Traffic limits are unavailable. Sync the admin and verification service settings."
             }
           />
-          <div>Regular API verification mode</div>
-          <Tabs
-            className="w-fit max-w-full justify-self-start"
-            aria-label="Regular API verification mode"
-            value={draft.mode}
-            tabs={[
-              { value: "enforce", label: "Enforce" },
-              { value: "monitor", label: "Monitor" },
-            ]}
-            onValueChange={(mode) => edit({ ...draft, mode })}
-          />
-          {draft.mode === "monitor" && (
-            <small role="alert">
-              Failed regular checks are allowed. Limited-use tokens always
-              require verification.
-            </small>
-          )}
+          <Field
+            label="API protection mode"
+            description={
+              draft.mode === "monitor" ? (
+                <span role="alert">
+                  Monitor records verification results without blocking regular
+                  requests. Limited-use tokens still require verification.
+                </span>
+              ) : (
+                "Enforce blocks requests that fail verification."
+              )
+            }
+          >
+            <Tabs
+              className="w-fit max-w-full justify-self-start"
+              aria-label="API protection mode"
+              value={draft.mode}
+              tabs={[
+                { value: "enforce", label: "Enforce" },
+                { value: "monitor", label: "Monitor" },
+              ]}
+              onValueChange={(mode) => edit({ ...draft, mode })}
+            />
+          </Field>
           <Switch
             label="Enable app"
             checked={draft.enabled}
@@ -164,9 +176,10 @@ export function Apps({ initial, api }) {
             onCheckedChange={(debug) => edit({ ...draft, debug })}
           />
           <small>
-            Configure credentials on the issuer first. Editing this app revokes
-            all its debug secrets. Previously issued tokens remain valid until
-            expiry.
+            Set up the app's credentials in the verification service before
+            registering it. Saving changes revokes existing debug tokens for
+            this app. Verification tokens already issued remain valid until
+            they expire.
           </small>
           <div className="tools">
             <Button
@@ -186,13 +199,14 @@ export function Apps({ initial, api }) {
         <div role="status">{message}</div>
         {secret && (
           <section>
-            <h2>Copy now. Expires in one hour.</h2>
+            <h2>Copy your debug token</h2>
+            <p>This token expires in one hour. Copy it before closing this message.</p>
             <code style={{ overflowWrap: "anywhere" }}>{secret}</code>{" "}
             <Button onClick={() => reveal("")}>Hide</Button>
           </section>
         )}
       </LayerCard>
-      {!data.apps.length && <p>No registered applications.</p>}
+      {!data.apps.length && <p>No apps registered.</p>}
       {data.apps.map((d) => (
         <LayerCard className="box" key={d.id}>
           <div className="line">
@@ -226,7 +240,7 @@ export function Apps({ initial, api }) {
               <div className="line reason" key={t.id}>
                 <small>
                   {t.id.slice(0, 8)} ·{" "}
-                  {new Date(t.expires).toLocaleString("en-US")} expires
+                  Expires {new Date(t.expires).toLocaleString("en-US")}
                 </small>
                 <Button
                   disabled={busy}

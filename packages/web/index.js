@@ -156,7 +156,7 @@ function createVerificationOverlay(onCancel) {
   });
   const status = document.createElement("p");
   status.id = descriptionId;
-  status.textContent = "Complete the verification to continue.";
+  status.textContent = "Complete the security check to continue.";
   status.setAttribute("role", "status");
   Object.assign(status.style, {
     margin: "0",
