@@ -58,7 +58,7 @@ const issuer = "https://openclientcheck-demo.andylee.tw";
         const response = await fetch(`${issuer}/protected?appId=${appId}`, {
           headers, credentials: "omit", cache: "no-store", redirect: "error", signal: AbortSignal.any([abort.signal, AbortSignal.timeout(12000)]),
         });
-        let json = await response.json().catch(() => null);
+        const json = await response.json().catch(() => null);
         if (disposed) return;
         if (response.status === 200 && json?.verified === true) status.textContent = "HTTP 200 · Verified request accepted";
         else if (response.status === 401 && !verified) status.textContent = "HTTP 401 · Unverified request rejected";
@@ -86,6 +86,6 @@ const issuer = "https://openclientcheck-demo.andylee.tw";
       button.disabled = false;
     }
     const dispose = () => { disposed = true; abort.abort(); client.stop(); };
-    window.addEventListener("pagehide", dispose, { once: true });
+    window.addEventListener("pagehide", (event) => { if (!event.persisted) dispose(); });
   }
 </script>
