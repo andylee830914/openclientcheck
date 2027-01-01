@@ -212,18 +212,19 @@ function Settings({ initial }) {
             }
           />
           <p>
-            Applies to services using the same KV namespace. Disabling
-            collection does not delete existing events.
+            Track successful and failed verifications across services sharing
+            these settings. Turning this off stops new records; past records
+            remain available until they expire.
           </p>
           <Switch
-            label="Record origin labels"
+            label="Record website labels"
             disabled={!draft.enabled}
             checked={draft.sites}
             onCheckedChange={(sites) => change({ ...draft, sites })}
           />
           <p>
-            Only successful events include an allowlist index. Keep the origin
-            order consistent across services.
+            Record which allowed website each successful verification came
+            from, using a numbered label instead of its address.
           </p>
           <hr />
           <h2>API playground</h2>
@@ -254,11 +255,10 @@ function Settings({ initial }) {
         </p>
       )}
       <hr />
-      <h2>Data retention</h2>
+      <h2>How long data is kept</h2>
       <p>
-        Analytics Engine retains events for three months. Events contain
-        timestamps and outcomes, not IP addresses, raw hostnames, URLs, or
-        tokens.
+        Cloudflare keeps verification records for three months. These records
+        do not include IP addresses, website addresses, or verification tokens.
       </p>
     </LayerCard>
   );
