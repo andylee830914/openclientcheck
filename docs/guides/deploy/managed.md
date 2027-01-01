@@ -73,8 +73,8 @@ and protected by Cloudflare Access. Follow
 binding and leaves analytics disabled. The public issuer never serves the admin UI.
 
 See [Cloudflare's deploy-button documentation](https://developers.cloudflare.com/workers/platform/deploy-buttons/).
-The private source repository cannot provide a public deploy button; use the
-[isolated staging guide](staging.md) until release review is complete.
+The deploy button requires a publicly accessible source repository. For an
+isolated deployment test, follow the [staging guide](staging.md).
 
 ## Use a custom issuer domain
 

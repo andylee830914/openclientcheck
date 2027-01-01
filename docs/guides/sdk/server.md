@@ -30,6 +30,19 @@ The verifier pins the token issuer, audience and exact origins and checks signat
 
 Handle CORS preflight separately. The browser's API request must be allowed to send `X-App-Check`. If you use a different header, set `headerName` explicitly on both sides. Reject tokens issued for another app or purpose.
 
+## Choose an API protection mode
+
+The Admin **API protection mode** setting is intended for integrations that use
+managed app policies, such as `appGuard`. With `apiCheck`, configure the mode
+explicitly on the API. Enforce rejects requests that fail verification; Monitor
+allows regular requests to continue but does not return trusted claims on
+failure. Enable analytics to measure results while evaluating Monitor mode.
+A token-only verifier always checks tokens according to its own server
+configuration and does not automatically read the Admin mode. Limited-use tokens
+always require verification, regardless of the regular request mode.
+
+Use Enforce in production once clients are ready.
+
 ## Protect sensitive operations
 
 Use [limited-use proofs](limited-use.md) for replay-sensitive actions, and enforce normal user permissions or authorization independently. A reusable token is not proof of a unique user or authorization to modify resources.

@@ -3,12 +3,29 @@ import {
   Tabs,
   Field,
   Input,
+  TagInput,
   LayerCard,
   Switch,
   Button,
   Badge,
   Select,
 } from "@cloudflare/kumo";
+import { RATE_PROFILES } from "../../../packages/server/policy.js";
+
+function validWebsiteOrigin(value, accepted) {
+  try {
+    const url = new URL(value);
+    return (
+      [...accepted, value].join(",").length <= 4096 &&
+      url.origin === value &&
+      (url.protocol === "https:" ||
+        (url.protocol === "http:" &&
+          ["localhost", "127.0.0.1"].includes(url.hostname)))
+    );
+  } catch {
+    return false;
+  }
+}
 const blank = {
   provider: "turnstile",
   id: "",
@@ -74,7 +91,19 @@ export function Apps({ initial, api }) {
           className="appform"
           onSubmit={(e) => {
             e.preventDefault();
-            send({ ...draft, op: "save" });
+            const input = e.currentTarget.querySelector("[data-origin-input]");
+            if (
+              input?.value.trim() ||
+              input?.getAttribute("aria-invalid") === "true"
+            ) {
+              input.focus();
+              return;
+            }
+            const origins = new FormData(e.currentTarget)
+              .getAll("origins")
+              .join(",");
+            if (!origins) return;
+            send({ ...draft, origins, op: "save" });
           }}
         >
           <Input
@@ -84,11 +113,29 @@ export function Apps({ initial, api }) {
             disabled={!!draft.revision}
             onChange={(e) => edit({ ...draft, id: e.target.value })}
           />
-          <Input
-            label="Allowed origins (comma-separated)"
+          <TagInput
+            name="origins"
+            data-origin-input=""
+            label="Allowed website origins"
+            description="Enter a website origin and press Enter, or paste several at once. Include https:// with no path or trailing slash."
             placeholder="https://viewer.example.com"
-            value={draft.origins}
-            onChange={(e) => edit({ ...draft, origins: e.target.value })}
+            autoComplete="off"
+            inputMode="url"
+            required
+            value={draft.origins
+              .split(",")
+              .map((origin) => origin.trim())
+              .filter(Boolean)}
+            onValueChange={(origins) =>
+              edit({ ...draft, origins: origins.join(",") })
+            }
+            validateValue={validWebsiteOrigin}
+            maxValues={99}
+            labels={{
+              invalidValue: () =>
+                "Enter an exact HTTPS origin without a path or trailing slash. HTTP is allowed for localhost only. The full list must be at most 4,096 characters.",
+              maxValuesReached: (max) => `You can add up to ${max} website origins.`,
+            }}
           />
           <Field
             label="Verification provider"
@@ -128,12 +175,15 @@ export function Apps({ initial, api }) {
             onValueChange={(rate_profile) =>
               rate_profile && edit({ ...draft, rate_profile })
             }
-            items={Object.entries(data.traffic?.profiles ?? {}).map(
-              ([value, profile]) => ({
+            items={RATE_PROFILES.filter(
+              (value) => data.traffic?.profiles?.[value],
+            ).map((value) => {
+              const profile = data.traffic.profiles[value];
+              return {
                 value,
                 label: `${profile.label} · ${profile.ip.toLocaleString("en-US")} / IP · ${profile.app.toLocaleString("en-US")} / app`,
-              }),
-            )}
+              };
+            })}
             disabled={!data.traffic}
             description={
               data.traffic
@@ -146,8 +196,8 @@ export function Apps({ initial, api }) {
             description={
               draft.mode === "monitor" ? (
                 <span role="alert">
-                  Monitor records verification results without blocking regular
-                  requests. Limited-use tokens still require verification.
+                  Monitor checks regular requests without blocking those that fail.
+                  Limited-use tokens still require verification.
                 </span>
               ) : (
                 "Enforce blocks requests that fail verification."
@@ -185,7 +235,7 @@ export function Apps({ initial, api }) {
             <Button
               variant="primary"
               type="submit"
-              disabled={busy || !draft.id || !draft.origins}
+              disabled={busy || !draft.id}
             >
               {draft.revision ? "Save changes" : "Register app"}
             </Button>

@@ -1,8 +1,28 @@
 ---
-title: "Optional security metrics"
-description: "Enable aggregate reporting and shared controls only if required."
+title: "Verification analytics"
+description: "Understand the analytics controls, retention, and how to enable reporting."
 slug: "deploy/metrics"
 ---
+
+## What analytics records
+
+The Analytics page shows counts of requests and successful verifications,
+plus the reasons for failures. **Token issuance** counts requests to obtain a
+token; **API verification** counts checks performed by integrated APIs. These
+are estimates of requests, not unique visitors. A successful verification in
+Monitor mode does not mean that other failed requests were blocked.
+
+In Settings:
+
+- **Collect verification events**: turn collection on or off for services using
+  the same shared settings. Turning it off stops future records.
+- **Record website labels**: add a numbered website label to successful
+  verifications without storing the raw website address.
+- **How long data is kept**: Cloudflare Analytics Engine retains verification
+  records for three months. Turning off collection does not erase existing data.
+- **Enable playground**: separately control the optional test page and API.
+
+## Enable reporting
 
 Read [privacy responsibilities](../../reference/privacy.md) first. The default wrangler.json has no dataset.
 To opt in, align the Worker name and other settings in deploy/wrangler.metrics.json
@@ -36,7 +56,7 @@ export default {
 
 Handle CORS preflights before checking. Monitor mode deliberately allows
 unverified requests and returns null claims on failure. Use it only where
-existing protection remains in place. The demo follows its configured regular verification mode.
+existing protection remains in place. The playground follows its configured API protection mode. Limited-use tokens still require verification.
 Off Cloudflare, use the verifier independently or implement a synchronous
 METRICS.writeDataPoint adapter for a trusted server-side collector.
 No public collector or automatic remote upload is included.
@@ -80,5 +100,6 @@ When **Record website labels** is on, successful verification events use the
 one-based position of an allowed origin (for example, `site1` or `site2`) instead
 of its address. Unsuccessful events and requests without a matching label use
 `site0`. Keep the origin list order consistent across services that report to
-the same dataset so those labels retain their meaning. Remove SETTINGS only after setting the static
-flags to the desired values.
+the same dataset so those labels retain their meaning.
+
+Remove SETTINGS only after setting the static flags to the desired values.

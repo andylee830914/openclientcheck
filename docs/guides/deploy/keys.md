@@ -21,7 +21,7 @@ secrets file and config after EACH step. Verify the live JWKS each time.
    Deploy and check that only the active key remains. Verify that any stale
    EXTRA_PUBLIC_KEY binding is removed if your deployment skips empty secrets.
 
-## Rotate signing keys from Kumo
+## Rotate signing keys in the admin console
 
 Use **one** rotation method. Finish any CLI rotation and clear EXTRA_PUBLIC_KEY
 before adopting managed mode. Never roll a live managed issuer back to a
@@ -34,7 +34,7 @@ The console sees public key IDs, phase and earliest next-action time.
 The default installer provisions KEY_DB and initializes the encrypted signing
 ring on first use. No SIGNING_KEY is required. Use the JWKS to confirm the
 initial key ID, then install the separate Admin with `--key-operators`.
-The Keys page is ready to stage the next key. Keep the original wrapping
+The Keys page is ready to prepare the next key. Keep the original wrapping
 secret and KEY_DB together; a missing initialized ring or incorrect wrapping
 secret fails closed. Do not change ISSUER after initialization.
 
@@ -71,7 +71,7 @@ secret fails closed. Do not change ISSUER after initialization.
 
 ### Subsequent rotations
 
-- **Stage new key** generates a new private key inside the issuer and publishes both
+- **Prepare new key** generates a new private key inside the issuer and publishes both
   public keys. Wait **at least 15 minutes** and longer if any verifier or
   intermediary caches keys longer. Check JWKS propagation.
 - **Activate new key** switches signing and retains only the old public key in the current
