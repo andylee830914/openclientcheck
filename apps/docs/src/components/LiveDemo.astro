@@ -20,7 +20,19 @@ const issuer = "https://openclientcheck-demo.andylee.tw";
     </div>
     <div class="mt-3 rounded-md border border-border bg-card p-3">
       <p data-status role="status" aria-live="polite" class="!m-0 text-sm font-medium">Ready to test</p>
-      <pre data-response aria-label="API response" class="!mt-2 !mb-0 !border-0 !bg-transparent !p-0 text-xs whitespace-pre-wrap break-words" hidden></pre>
+      <div data-signature hidden aria-live="polite" class="!my-3 border-y border-border py-3 text-sm">
+        <dl aria-label="Token signature" class="!m-0 flex flex-wrap items-start justify-between gap-x-5 gap-y-3">
+          <div>
+            <dt class="text-xs font-medium text-muted-foreground">Signing algorithm</dt>
+            <dd class="!mb-0 !mt-1 flex flex-wrap items-center gap-2"><span data-signature-algorithm class="font-mono font-semibold text-foreground"></span><span data-signature-quantum hidden class="rounded-md bg-success-muted px-2 py-0.5 text-xs font-medium text-success-foreground">Post-quantum</span></dd>
+          </div>
+          <div>
+            <dt class="text-xs font-medium text-muted-foreground">Token size</dt>
+            <dd class="!mb-0 !mt-1 text-foreground"><span data-signature-size class="font-mono font-semibold"></span> <span class="text-xs text-muted-foreground">bytes</span></dd>
+          </div>
+        </dl>
+      </div>
+      <pre data-response aria-label="API response summary" class="!mt-2 !mb-0 !border-0 !bg-transparent !p-0 text-xs whitespace-pre-wrap break-words" hidden></pre>
     </div>
   </div>
   <p class="!mb-0 !mt-3 text-xs leading-relaxed text-muted-foreground">Verification uses Cloudflare Turnstile only when you choose to verify. <a href="https://www.cloudflare.com/turnstile-privacy-policy/" rel="noreferrer">Privacy details</a>.</p>
@@ -36,6 +48,10 @@ const issuer = "https://openclientcheck-demo.andylee.tw";
     const buttons = [...demo.querySelectorAll<HTMLButtonElement>("button[data-action]")];
     const status = demo.querySelector<HTMLElement>("[data-status]")!;
     const responseBody = demo.querySelector<HTMLElement>("[data-response]")!;
+    const signature = demo.querySelector<HTMLElement>("[data-signature]")!;
+    const signatureAlgorithm = signature.querySelector<HTMLElement>("[data-signature-algorithm]")!;
+    const signatureQuantum = signature.querySelector<HTMLElement>("[data-signature-quantum]")!;
+    const signatureSize = signature.querySelector<HTMLElement>("[data-signature-size]")!;
     const client = createClientCheck({ issuer, appId, isTokenAutoRefreshEnabled: false });
     let busy = false;
     let disposed = false;
@@ -51,6 +67,7 @@ const issuer = "https://openclientcheck-demo.andylee.tw";
       if (busy || disposed) return;
       setBusy(true);
       responseBody.hidden = true;
+      signature.hidden = true;
       status.textContent = verified ? "Verifying your browser…" : "Sending request…";
       try {
         const headers = new Headers();
@@ -60,8 +77,16 @@ const issuer = "https://openclientcheck-demo.andylee.tw";
         });
         const json = await response.json().catch(() => null);
         if (disposed) return;
-        if (response.status === 200 && json?.verified === true) status.textContent = "HTTP 200 · Verified request accepted";
-        else if (response.status === 401 && !verified) status.textContent = "HTTP 401 · Unverified request rejected";
+        if (response.status === 200 && json?.verified === true) {
+          status.textContent = "HTTP 200 · Verified request accepted";
+          const details = json.signature;
+          if (verified && ["RS256", "ML-DSA-44", "ML-DSA-65", "ML-DSA-87"].includes(details?.algorithm) && Number.isSafeInteger(details?.tokenBytes) && details.tokenBytes > 0) {
+            signatureAlgorithm.textContent = details.algorithm;
+            signatureQuantum.hidden = !details.algorithm.startsWith("ML-DSA-");
+            signatureSize.textContent = new Intl.NumberFormat("en-US").format(details.tokenBytes);
+            signature.hidden = false;
+          }
+        } else if (response.status === 401 && !verified) status.textContent = "HTTP 401 · Unverified request rejected";
         else if (response.status === 429) status.textContent = "HTTP 429 · Too many requests. Try again shortly.";
         else status.textContent = `HTTP ${response.status} · Request not accepted`;
         if (json) {

@@ -79,6 +79,7 @@ assert.match(homepage, /<h1\b[^>]*>OpenClientCheck<\/h1>/);
 assert.ok(homepage.includes("Verify clients without identifying users."));
 assert.ok(homepage.includes("Post-quantum signing"));
 assert.ok(homepage.includes("data-occ-live-demo"), "Homepage must contain the embedded demo");
+assert.ok(homepage.includes("data-signature-algorithm") && homepage.includes("data-signature-size") && homepage.includes("Post-quantum"), "Verified token signature details must be present in the demo markup");
 assert.ok(!homepage.match(/<iframe\b[^>]*openclientcheck-demo/), "Demo must use the native SDK, not an iframe");
 assert.ok(homepage.includes("https://openclientcheck-demo.andylee.tw/"), "Standalone fallback must be available");
 const firebasePage = readFileSync(resolve(dist, "sdk/firebase/index.html"), "utf8");

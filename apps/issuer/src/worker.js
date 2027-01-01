@@ -5,7 +5,12 @@ import { appFor } from "./registry.js";
 import { publicKey } from "./keys.js";
 import { withSettings } from "../../../packages/server/metrics.js";
 import { record, apiCheck } from "../../../packages/server/metrics.js";
-import { SignJWT, importJWK, createLocalJWKSet } from "jose";
+import {
+  SignJWT,
+  importJWK,
+  createLocalJWKSet,
+  decodeProtectedHeader,
+} from "jose";
 import { verifier } from "../../../packages/server/verify.js";
 import { DEFAULT_TTL } from "../../../packages/server/policy.js";
 import { admitIngress, admitExchange, admissionResponse } from "./traffic.js";
@@ -247,7 +252,19 @@ async function route(req, e) {
     const { claims, allow } = await check(req);
     if (!claims && allow) return reply({ verified: false, mode: "monitor" });
     if (!claims) return reply({ error: "unauthorized" }, 401);
-    return reply({ verified: true, app: claims.aud, expires: claims.exp });
+    // Inspect only the exact token that just passed signature and app policy verification.
+    // This is a public playground diagnostic, not a claim or a trust decision.
+    const token = req.headers.get("X-App-Check");
+    const { alg: algorithm } = decodeProtectedHeader(token);
+    return reply({
+      verified: true,
+      app: claims.aud,
+      expires: claims.exp,
+      signature: {
+        algorithm,
+        tokenBytes: new TextEncoder().encode(token).byteLength,
+      },
+    });
   }
   if (!(await admitExchange(e, req)))
     return reply({ error: "rate_limit" }, 429);

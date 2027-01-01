@@ -52,11 +52,72 @@
       background: #eee;
       color: #19382f;
     }
-    pre {
-      white-space: pre-wrap;
+    .result {
       background: #f4f6f4;
       padding: 18px;
       border-radius: 10px;
+      margin-top: 15px;
+    }
+    #status {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 600;
+      overflow-wrap: anywhere;
+    }
+    pre {
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      margin: 12px 0 0;
+    }
+    .signature-preview {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px 20px;
+      margin: 14px 0 0;
+      padding: 12px 0;
+      border-block: 1px solid #d4d9d5;
+      font-size: 13px;
+      line-height: 1.45;
+    }
+    [hidden] {
+      display: none !important;
+    }
+    .signature-preview dt {
+      font-size: 12px;
+      font-weight: 500;
+      color: #52605b;
+      margin-bottom: 5px;
+    }
+    .signature-preview dd {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      margin: 0;
+    }
+    .algorithm {
+      font:
+        600 14px ui-monospace,
+        monospace;
+      letter-spacing: -0.025em;
+    }
+    .signature-badge {
+      font: 600 11px system-ui;
+      padding: 3px 7px;
+      border-radius: 5px;
+      background: #dbefe4;
+      color: #22563d;
+      white-space: nowrap;
+    }
+    .signature-preview small {
+      font: 400 12px system-ui;
+      color: #52605b;
+    }
+    button:disabled {
+      opacity: 0.6;
+      cursor: default;
     }
     footer {
       color: #52605b;
@@ -65,15 +126,42 @@
   <header><b>✓</b> OPENCLIENTCHECK</header>
   <h1>Try API protection.</h1>
   <p>
-    Send the same test request with and without client verification. No
-    account needed.
+    Send the same test request with and without client verification. No account
+    needed.
   </p>
   <section>
     <code>GET &nbsp; /protected</code>
     <p id="mode"></p>
     <button id="check">Verify and send request</button
     ><button id="skip">Send without verification</button>
-    <pre id="out" aria-live="polite">Ready</pre>
+    <div class="result">
+      <p id="status" role="status" aria-live="polite">Ready</p>
+      <dl
+        class="signature-preview"
+        data-signature
+        hidden
+        aria-label="Token signature"
+        aria-live="polite"
+      >
+        <div>
+          <dt>Signing algorithm</dt>
+          <dd>
+            <span data-signature-algorithm class="algorithm"></span
+            ><span data-signature-quantum class="signature-badge" hidden
+              >Post-quantum</span
+            >
+          </dd>
+        </div>
+        <div>
+          <dt>Token size</dt>
+          <dd>
+            <span data-signature-size class="algorithm"></span
+            ><small>bytes</small>
+          </dd>
+        </div>
+      </dl>
+      <pre id="out" aria-label="API response summary" hidden></pre>
+    </div>
   </section>
   <footer>CLOUDFLARE WORKERS + TURNSTILE</footer>
   <p>
@@ -89,10 +177,53 @@
   <script type="module">
     import { createClientCheck } from "./sdk.js";
     const out = document.querySelector("#out");
-    async function call(headers) {
+    const status = document.querySelector("#status");
+    const signature = document.querySelector("[data-signature]");
+    const signatureAlgorithm = signature.querySelector(
+      "[data-signature-algorithm]",
+    );
+    const signatureQuantum = signature.querySelector(
+      "[data-signature-quantum]",
+    );
+    const signatureSize = signature.querySelector("[data-signature-size]");
+    const check = document.querySelector("#check");
+    const skip = document.querySelector("#skip");
+    check.disabled = skip.disabled = true;
+    async function call(headers, verified) {
       const r = await fetch("/protected" + location.search, { headers });
-      out.textContent =
-        "HTTP " + r.status + "\n" + JSON.stringify(await r.json(), null, 2);
+      const json = await r.json().catch(() => null);
+      if (r.status === 200 && json?.verified === true) {
+        status.textContent = "HTTP 200 · Verified request accepted";
+        const details = json.signature;
+        if (
+          verified &&
+          ["RS256", "ML-DSA-44", "ML-DSA-65", "ML-DSA-87"].includes(
+            details?.algorithm,
+          ) &&
+          Number.isSafeInteger(details?.tokenBytes) &&
+          details.tokenBytes > 0
+        ) {
+          signatureAlgorithm.textContent = details.algorithm;
+          signatureQuantum.hidden = !details.algorithm.startsWith("ML-DSA-");
+          signatureSize.textContent = new Intl.NumberFormat("en-US").format(
+            details.tokenBytes,
+          );
+          signature.hidden = false;
+        }
+      } else if (r.status === 401 && !verified)
+        status.textContent = "HTTP 401 · Unverified request rejected";
+      else status.textContent = `HTTP ${r.status} · Request not accepted`;
+      if (json) {
+        const result =
+          json.verified === true
+            ? { verified: true, app: json.app, expires: json.expires }
+            : {
+                error: json.error ?? "request_failed",
+                ...(json.mode ? { mode: json.mode } : {}),
+              };
+        out.textContent = JSON.stringify(result, null, 2);
+        out.hidden = false;
+      }
     }
     try {
       const cfg = await (await fetch("/config" + location.search)).json();
@@ -100,7 +231,10 @@
         throw Error(
           "This playground requires Turnstile. To test a custom provider, use your app's SDK.",
         );
-      if (!cfg.siteKey) throw Error("This app is not configured for verification. Check its Turnstile settings.");
+      if (!cfg.siteKey)
+        throw Error(
+          "This app is not configured for verification. Check its Turnstile settings.",
+        );
       document.querySelector("#mode").textContent =
         location.hostname === "localhost"
           ? "Local test keys · simulated verification"
@@ -109,17 +243,27 @@
         ? "Verification records are kept by Cloudflare for three months."
         : "Verification analytics is off.";
       const client = createClientCheck(cfg);
-      document.querySelector("#skip").onclick = () => call({});
-      document.querySelector("#check").onclick = async () => {
-        out.textContent = "Verifying…";
+      async function send(verified) {
+        if (check.disabled) return;
+        check.disabled = skip.disabled = true;
+        signature.hidden = out.hidden = true;
+        status.textContent = verified ? "Verifying…" : "Sending request…";
         try {
-          await call({ "X-App-Check": await client.getToken() });
+          await call(
+            verified ? { "X-App-Check": await client.getToken() } : {},
+            verified,
+          );
         } catch (e) {
-          out.textContent = e.message;
+          status.textContent = e.message;
+        } finally {
+          check.disabled = skip.disabled = false;
         }
-      };
+      }
+      skip.onclick = () => send(false);
+      check.onclick = () => send(true);
+      check.disabled = skip.disabled = false;
     } catch (e) {
-      out.textContent = e.message;
+      status.textContent = e.message;
     }
   </script>
 </html>

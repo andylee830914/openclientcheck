@@ -34,6 +34,8 @@ A successful exchange returns:
 
 The returned token is opaque to application code. Do not publish, log or put proofs in URLs. Use the trusted verification SDK, not unverified decoded claims.
 
+The built-in `/protected` demo reports `signature.algorithm` and `signature.tokenBytes` only after an actual token passes verification. The values describe the verified token, including during key rotation, without returning the token or its signature bytes. The playground is a diagnostic, not a substitute for verifying requests on your own backend.
+
 ## HTTP errors
 
 | Status | Meaning | Client action |

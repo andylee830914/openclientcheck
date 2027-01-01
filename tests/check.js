@@ -324,12 +324,59 @@ test("all supported algorithms issue and verify JWTs with public-only keys and p
         algorithms: [wrong],
       })(request),
     );
-    assert.equal(
-      (await send("/protected", { headers: { "X-App-Check": token } }, e))
-        .status,
-      200,
+    const checked = await send(
+      "/protected",
+      { headers: { "X-App-Check": token } },
+      e,
     );
+    assert.equal(checked.status, 200);
+    const result = await checked.json();
+    assert.deepEqual(result.signature, {
+      algorithm,
+      tokenBytes: Buffer.byteLength(token),
+    });
+    assert.ok(!JSON.stringify(result).includes(token));
+    const rejected = await send(
+      "/protected",
+      { headers: { "X-App-Check": token + "x" } },
+      e,
+    );
+    assert.equal(rejected.status, 401);
+    assert.ok(!("signature" in (await rejected.json())));
   }
+});
+test("playground reports the verified older token algorithm during rotation", async (t) => {
+  mock(t, valid);
+  const { token } = await (await exchange()).json();
+  const nextKey = await generateSigningKey("ML-DSA-44");
+  const rotated = {
+    ...env,
+    SIGNING_KEY: JSON.stringify(nextKey),
+    EXTRA_PUBLIC_KEY: JSON.stringify(
+      await publicKey(JSON.parse(env.SIGNING_KEY)),
+    ),
+  };
+  const oldResponse = await send(
+    "/protected",
+    { headers: { "X-App-Check": token } },
+    rotated,
+  );
+  assert.equal(oldResponse.status, 200);
+  assert.deepEqual((await oldResponse.json()).signature, {
+    algorithm: "RS256",
+    tokenBytes: Buffer.byteLength(token),
+  });
+  const { token: fresh } = await (await exchange(origin, rotated)).json();
+  const newResponse = await send(
+    "/protected",
+    { headers: { "X-App-Check": fresh } },
+    rotated,
+  );
+  assert.equal(newResponse.status, 200);
+  assert.deepEqual((await newResponse.json()).signature, {
+    algorithm: "ML-DSA-44",
+    tokenBytes: Buffer.byteLength(fresh),
+  });
 });
 test("valid legacy ES256 tokens are rejected even when their public keys are supplied", async (t) => {
   mock(t, valid);
