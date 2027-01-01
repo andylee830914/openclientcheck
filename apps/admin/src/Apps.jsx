@@ -26,6 +26,9 @@ function validWebsiteOrigin(value, accepted) {
     return false;
   }
 }
+const originHelp =
+  "Enter an exact HTTPS origin without a path or trailing slash. HTTP is allowed for localhost or 127.0.0.1 only. The full list must be at most 4,096 characters.";
+
 const blank = {
   provider: "turnstile",
   id: "",
@@ -43,7 +46,9 @@ export function Apps({ initial, api }) {
     [draft, edit] = useState(blank),
     [secret, reveal] = useState(""),
     [message, show] = useState(""),
-    [busy, lock] = useState(false);
+    [busy, lock] = useState(false),
+    [originError, setOriginError] = useState(""),
+    [originInputKey, resetOriginInput] = useState(0);
   if (!data.managed)
     return (
       <LayerCard className="box">
@@ -55,6 +60,8 @@ export function Apps({ initial, api }) {
       </LayerCard>
     );
   const change = (d) => {
+    setOriginError("");
+    resetOriginInput((key) => key + 1);
     edit({
       ...d,
       refresh: !!d.refresh,
@@ -71,7 +78,11 @@ export function Apps({ initial, api }) {
     try {
       const result = await api("/api/apps", payload);
       if (result.secret) reveal(result.secret);
-      if (payload.op === "save") edit(blank);
+      if (payload.op === "save") {
+        edit(blank);
+        setOriginError("");
+        resetOriginInput((key) => key + 1);
+      }
       const next = await api("/api/apps");
       set(next);
       show("Updated");
@@ -92,18 +103,34 @@ export function Apps({ initial, api }) {
           onSubmit={(e) => {
             e.preventDefault();
             const input = e.currentTarget.querySelector("[data-origin-input]");
+            const pending = (input?.value ?? "")
+              .split(/[,\n]+/)
+              .map((origin) => origin.trim())
+              .filter(Boolean);
+            const origins = [
+              ...new Set([
+                ...new FormData(e.currentTarget).getAll("origins").map(String),
+                ...pending,
+              ]),
+            ];
             if (
-              input?.value.trim() ||
-              input?.getAttribute("aria-invalid") === "true"
+              !origins.length ||
+              origins.length > 99 ||
+              !origins.every((origin, index) =>
+                validWebsiteOrigin(origin, origins.slice(0, index)),
+              )
             ) {
-              input.focus();
+              setOriginError(
+                origins.length > 99
+                  ? "You can add up to 99 website origins."
+                  : origins.length
+                    ? originHelp
+                    : "Add at least one website origin.",
+              );
+              input?.focus();
               return;
             }
-            const origins = new FormData(e.currentTarget)
-              .getAll("origins")
-              .join(",");
-            if (!origins) return;
-            send({ ...draft, origins, op: "save" });
+            send({ ...draft, origins: origins.join(","), op: "save" });
           }}
         >
           <Input
@@ -114,6 +141,7 @@ export function Apps({ initial, api }) {
             onChange={(e) => edit({ ...draft, id: e.target.value })}
           />
           <TagInput
+            key={originInputKey}
             name="origins"
             data-origin-input=""
             label="Allowed website origins"
@@ -126,14 +154,16 @@ export function Apps({ initial, api }) {
               .split(",")
               .map((origin) => origin.trim())
               .filter(Boolean)}
-            onValueChange={(origins) =>
-              edit({ ...draft, origins: origins.join(",") })
-            }
+            error={originError || undefined}
+            onChange={() => setOriginError("")}
+            onValueChange={(origins) => {
+              setOriginError("");
+              edit({ ...draft, origins: origins.join(",") });
+            }}
             validateValue={validWebsiteOrigin}
             maxValues={99}
             labels={{
-              invalidValue: () =>
-                "Enter an exact HTTPS origin without a path or trailing slash. HTTP is allowed for localhost only. The full list must be at most 4,096 characters.",
+              invalidValue: () => originHelp,
               maxValuesReached: (max) => `You can add up to ${max} website origins.`,
             }}
           />
@@ -235,6 +265,12 @@ export function Apps({ initial, api }) {
             <Button
               variant="primary"
               type="submit"
+              // Keep the tag draft in place until submit. Committing it on blur
+              // can wrap onto another line and move the button mid-click.
+              onPointerDown={(event) => {
+                if (document.activeElement?.hasAttribute("data-origin-input"))
+                  event.preventDefault();
+              }}
               disabled={busy || !draft.id}
             >
               {draft.revision ? "Save changes" : "Register app"}

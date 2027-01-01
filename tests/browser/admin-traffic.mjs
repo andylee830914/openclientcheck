@@ -24,7 +24,7 @@ try {
     { width: 1280, height: 800 },
     { width: 390, height: 844 },
   ]) {
-    const page = await browser.newPage({ viewport });
+    const page = await browser.newPage({ viewport, hasTouch: viewport.width < 500 });
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
     await page.goto("http://127.0.0.1:5201");
@@ -75,7 +75,9 @@ try {
     assert.equal(await page.getByText("No apps registered.").count(), 1);
     await origin.fill("https://third.example");
     // A pending valid origin must be included when the form is submitted.
-    await page.getByRole("button", { name: "Register app" }).click();
+    const submit = page.getByRole("button", { name: "Register app" });
+    if (viewport.width < 500) await submit.tap();
+    else await submit.click();
     await page
       .getByText(
         "test-" + viewport.width + " · turnstile · 1800 sec · Very High",
