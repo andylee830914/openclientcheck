@@ -6,14 +6,17 @@ let keys = {
   active: "demo-current",
   after: 0,
 };
-import { DEFAULT_TRAFFIC_PROFILES, DEFAULT_CEILINGS } from "../../issuer/src/traffic.js";
+import {
+  DEFAULT_TRAFFIC_PROFILES,
+  DEFAULT_CEILINGS,
+} from "../../issuer/src/traffic.js";
 const registry = {
   managed: true,
   apps: [],
   tokens: [],
   traffic: { profiles: DEFAULT_TRAFFIC_PROFILES, ceilings: DEFAULT_CEILINGS },
 };
-let prefs = { enabled: true, sites: false, editable: true };
+let prefs = { enabled: true, sites: false, playground: true, editable: true };
 export function demo(path, value) {
   if (path === "/api/keys") {
     if (value?.op === "stage")

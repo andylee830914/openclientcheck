@@ -327,12 +327,7 @@ test("Deploy button provisions separate registry and key databases and does not 
   assert.equal(examples.KEY_WRAP_SECRET, "REPLACE");
   assert.equal(examples.SIGNING_KEY, undefined);
   assert.equal(examples.TURNSTILE_SECRET, "REPLACE");
-  assert.deepEqual(template.assets.run_worker_first, [
-    "/exchange",
-    "/config",
-    "/protected",
-    "/.well-known/jwks.json",
-  ]);
+  assert.equal(template.assets.run_worker_first, true);
   assert.equal(template.preview_urls, false);
   assert.equal(template.observability.enabled, false);
   assert.equal(template.main, "apps/issuer/src/install-managed.js");

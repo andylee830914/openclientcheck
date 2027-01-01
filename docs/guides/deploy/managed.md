@@ -145,3 +145,13 @@ single-app issuer:
    Call stop() on teardown. A failed background attempt may retry with bounded backoff while an existing token remains valid.
 
 For the native migration and configuration details, see [configuration reference](../../reference/configuration.md).
+
+## Isolate the playground
+
+For a public managed issuer, create a distinct app for the optional playground,
+with only the issuer origin and its own Turnstile widget. Add that app's
+credentials to `APP_CREDENTIALS` together with the existing apps' credentials.
+Set `PLAYGROUND_APP_ID` to its ID. The playground opens that app and its
+sample protected endpoint rejects other application IDs. Client verification
+APIs continue to use the explicitly requested app or the installed default.
+Disable the playground in the Admin settings when it is not needed.

@@ -59,7 +59,7 @@ async function store(e, state, rev, bootstrap = false) {
       : e.KEY_DB.prepare(
           "INSERT OR IGNORE INTO signing_ring (issuer,revision,sealed) VALUES(?,?,?)",
         ).bind(e.ISSUER, 1, sealed);
-  return (await q.run()).meta.changes === 1;
+  return (await q.run()).meta.changes > 0;
 }
 async function generate() {
   const { privateKey } = await generateKeyPair("ES256", { extractable: true });

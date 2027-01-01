@@ -1,6 +1,6 @@
 {
   "name": "@openclientcheck/hono",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "description": "OpenClientCheck middleware for Hono",
   "type": "module",
   "license": "Apache-2.0",
@@ -28,10 +28,10 @@
   "types": "index.d.ts",
   "sideEffects": false,
   "dependencies": {
-    "@openclientcheck/server": "0.7.0"
+    "@openclientcheck/server": "0.8.0"
   },
   "peerDependencies": {
-    "hono": "^4.0.0"
+    "hono": "^4.13.28"
   },
   "private": true
 }

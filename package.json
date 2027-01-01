@@ -2,7 +2,7 @@
   "name": "openclientcheck",
   "private": true,
   "type": "module",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "license": "Apache-2.0",
   "scripts": {
     "test": "npm run sdk:check && node --test tests/*.js",
@@ -29,7 +29,8 @@
     "admin:setup": "node scripts/admin-install.js setup",
     "admin:access": "node scripts/admin-install.js access",
     "admin:test:browser": "node tests/browser/admin-traffic.mjs",
-    "overlay:test:browser": "node tests/browser/verification-overlay.mjs"
+    "overlay:test:browser": "node tests/browser/verification-overlay.mjs",
+    "upgrade": "node scripts/sync-upstream.js"
   },
   "dependencies": {
     "@cloudflare/kumo": "^2.22.0",
@@ -43,7 +44,7 @@
     "@tailwindcss/vite": "^4.3.5",
     "@types/node": "^24.0.0",
     "firebase": "13.5.0",
-    "hono": "^4.0.0",
+    "hono": "^4.13.28",
     "playwright": "1.66.0",
     "prettier": "^3.10.3",
     "tailwindcss": "^4.3.5",

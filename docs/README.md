@@ -15,6 +15,7 @@ This directory is the canonical source for OpenClientCheck documentation. The Ni
 - [Traffic and cost protection](guides/deploy/traffic.md)
 - [Optional security metrics](guides/deploy/metrics.md)
 - [Signing key rotation](guides/deploy/keys.md)
+- [Update an installation](guides/deploy/updates.md)
 
 ## Integrate
 - [Browser SDK](guides/sdk/web.md)

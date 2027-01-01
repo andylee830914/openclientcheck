@@ -71,6 +71,17 @@ export default {
     }
   },
 };
+async function playgroundEnabled(e) {
+  const fallback = e.PLAYGROUND_ENABLED !== "false";
+  if (!e.SETTINGS) return fallback;
+  try {
+    const v = await e.SETTINGS.get("metrics", "json");
+    return typeof v?.playground === "boolean" ? v.playground : fallback;
+  } catch {
+    // The optional playground must not reappear if settings cannot be read.
+    return false;
+  }
+}
 async function route(req, e) {
   const url = new URL(req.url),
     path = url.pathname;
@@ -82,9 +93,29 @@ async function route(req, e) {
   )
     return Response.json({ error: "configuration" }, { status: 503 });
   if (!(await admitIngress(e, req))) return admissionResponse(req, 429);
+  if (
+    (path === "/protected" || !apiPaths.has(path)) &&
+    !(await playgroundEnabled(e))
+  )
+    return admissionResponse(req, 404, "not_found");
+  const playgroundApp = e.PLAYGROUND_APP_ID;
+  if (playgroundApp && !/^[a-z0-9][a-z0-9_-]{0,62}$/.test(playgroundApp))
+    return admissionResponse(req, 503, "configuration");
   if (!apiPaths.has(path)) {
     if (req.method !== "GET" && req.method !== "HEAD")
       return admissionResponse(req, 404, "not_found");
+    if (
+      playgroundApp &&
+      ["/", "/index.html"].includes(path) &&
+      url.searchParams.get("appId") !== playgroundApp
+    ) {
+      const destination = new URL("/", e.ISSUER);
+      destination.searchParams.set("appId", playgroundApp);
+      return new Response(null, {
+        status: 302,
+        headers: { Location: destination.href, "Cache-Control": "no-store" },
+      });
+    }
     return e.ASSETS.fetch(req);
   }
   // Reject malformed exchanges before reading the app registry or calling a provider.
@@ -106,7 +137,12 @@ async function route(req, e) {
     }
   }
   let body;
-  const appId = url.searchParams.get("appId") ?? e.APP_ID;
+  const appId =
+    url.searchParams.get("appId") ??
+    (path === "/protected" ? playgroundApp : undefined) ??
+    e.APP_ID;
+  if (path === "/protected" && playgroundApp && appId !== playgroundApp)
+    return admissionResponse(req, 403, "app");
   if (
     path !== "/.well-known/jwks.json" &&
     !/^[a-z0-9][a-z0-9_-]{0,62}$/.test(appId ?? "")

@@ -5,12 +5,7 @@
   "assets": {
     "directory": "apps/issuer/public",
     "binding": "ASSETS",
-    "run_worker_first": [
-      "/exchange",
-      "/config",
-      "/protected",
-      "/.well-known/jwks.json"
-    ]
+    "run_worker_first": true
   },
   "ratelimits": [
     {

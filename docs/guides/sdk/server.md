@@ -36,6 +36,8 @@ Use [limited-use proofs](limited-use.md) for replay-sensitive actions, and enfor
 
 ## Hono middleware
 
+The Hono adapter supports Hono 4.13.28 and later 4.x releases.
+
 ```ts
 import { Hono } from "hono";
 import {

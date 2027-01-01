@@ -191,6 +191,7 @@ function Settings({ initial }) {
         await api("/api/settings", {
           enabled: draft.enabled,
           sites: draft.sites,
+          playground: draft.playground !== false,
         }),
       );
       show(dev ? "Demo settings updated" : "Saved; waiting for KV propagation");
@@ -223,6 +224,17 @@ function Settings({ initial }) {
           <p>
             Only successful events include an allowlist index. Keep the origin
             order consistent across services.
+          </p>
+          <hr />
+          <h2>API playground</h2>
+          <Switch
+            label="Enable playground"
+            checked={draft.playground !== false}
+            onCheckedChange={(playground) => change({ ...draft, playground })}
+          />
+          <p>
+            Controls the public test page and its test API only. Token issuance,
+            application verification, and public signing keys remain available.
           </p>
           <div className="line">
             <Button

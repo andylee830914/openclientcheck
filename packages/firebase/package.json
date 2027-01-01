@@ -1,6 +1,6 @@
 {
   "name": "@openclientcheck/firebase",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "description": "OpenClientCheck CustomProvider for the official Firebase App Check JavaScript SDK",
   "type": "module",
   "license": "Apache-2.0",
@@ -28,7 +28,7 @@
   "types": "index.d.ts",
   "sideEffects": false,
   "dependencies": {
-    "@openclientcheck/web": "0.7.0"
+    "@openclientcheck/web": "0.8.0"
   },
   "peerDependencies": {
     "firebase": "^13.5.0"

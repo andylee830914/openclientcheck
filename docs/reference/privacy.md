@@ -43,7 +43,7 @@ publishing small groups. Do not treat these events as guaranteed anonymous.
 Cloudflare Access handles administrator identities and may retain sign-in
 logs separately. Review access policies, retention and account permissions.
 The console checks the signed Access identity but does not write admin email
-to analytics or KV. Optional KV stores two installation-wide booleans under
+to analytics or KV. Optional KV stores three installation-wide booleans under
 the metrics key until changed or deleted. KV changes can take time to propagate.
 The dashboard reads aggregate buckets only. Do not publish the admin hostname
 without a restrictive policy covering every path.

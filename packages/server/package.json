@@ -1,6 +1,6 @@
 {
   "name": "@openclientcheck/server",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "description": "Pin and verify OpenClientCheck JWTs in Node.js and Cloudflare Workers",
   "type": "module",
   "license": "Apache-2.0",

@@ -217,3 +217,63 @@ test("site breakdown maintains overall denominator", () => {
   assert.equal(rows[0].success, "90.0%");
   assert.equal(rows[1].success, "—");
 });
+
+test("playground can be disabled without affecting issuer APIs", async (t) => {
+  mock(t, valid);
+  let settings = { playground: true, enabled: false };
+  const e = {
+    ...env,
+    ASSETS: { fetch: async () => new Response("playground") },
+    SETTINGS: { get: async () => settings },
+  };
+  assert.equal((await send("/", {}, e)).status, 200);
+  assert.equal((await send("/sdk.js", {}, e)).status, 200);
+  settings.playground = false;
+  for (const path of ["/", "/index.html", "/sdk.js", "/protected"]) {
+    assert.equal((await send(path, {}, e)).status, 404);
+  }
+  assert.equal(
+    (await send("/config", { headers: { Origin: origin } }, e)).status,
+    200,
+  );
+  assert.equal((await send("/.well-known/jwks.json", {}, e)).status, 200);
+  assert.equal((await exchange(origin, e)).status, 200);
+  const failed = {
+    ...e,
+    SETTINGS: {
+      get: async () => {
+        throw Error();
+      },
+    },
+  };
+  assert.equal((await send("/", {}, failed)).status, 404);
+  assert.equal(
+    (await send("/config", { headers: { Origin: origin } }, failed)).status,
+    200,
+  );
+  assert.equal(
+    (await send("/", {}, { ...env, PLAYGROUND_ENABLED: "false" })).status,
+    404,
+  );
+  settings.playground = true;
+  assert.equal((await send("/", {}, e)).status, 200);
+});
+
+test("a dedicated playground cannot exercise the production application's protected test route", async () => {
+  const e = {
+    ...env,
+    PLAYGROUND_APP_ID: "playground",
+    ASSETS: { fetch: async () => new Response("playground") },
+  };
+  const r = await send("/?appId=web", {}, e);
+  assert.equal(r.status, 302);
+  assert.equal(r.headers.get("Location"), issuer + "/?appId=playground");
+  assert.equal((await send("/?appId=playground", {}, e)).status, 200);
+  assert.equal((await send("/protected?appId=web", {}, e)).status, 403);
+  assert.equal(
+    (await send("/config", { headers: { Origin: origin } }, e)).status,
+    200,
+  );
+  const invalid = { ...e, PLAYGROUND_APP_ID: "bad app" };
+  assert.equal((await send("/", {}, invalid)).status, 503);
+});
