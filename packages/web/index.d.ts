@@ -10,6 +10,7 @@ export interface ExchangeOptions {
   debugToken?: string;
 }
 export interface ClientCheckOptions extends ExchangeOptions {
+  /** true prefetches and refreshes; false stays on-demand. Omit to inherit the issuer's renewal policy after first use. */
   isTokenAutoRefreshEnabled?: boolean;
 }
 export interface ProofToken {

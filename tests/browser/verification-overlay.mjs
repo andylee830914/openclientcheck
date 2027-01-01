@@ -44,8 +44,8 @@ window.turnstile={
   },
   remove(id){const widget=entries.get(id);if(widget){widget.remove();entries.delete(id);mock.active--;removals++;}},
 };
-window.make=(custom=false,appearance)=>createClientCheck({issuer:location.origin,appId:"viewer",siteKey:"test",...(custom?{container:"#custom",appearance}: {})});
-window.configure=(kind,custom=false,appearance)=>{mode=kind;window.client=make(custom,appearance);document.getElementById("result").textContent=""};
+window.make=(custom=false,appearance,autoRefresh)=>createClientCheck({issuer:location.origin,appId:"viewer",siteKey:"test",isTokenAutoRefreshEnabled:autoRefresh,...(custom?{container:"#custom",appearance}: {})});
+window.configure=(kind,custom=false,appearance,autoRefresh)=>{window.client?.stop();mode=kind;window.client=make(custom,appearance,autoRefresh);document.getElementById("result").textContent=""};
 window.configure("interactive");
 document.getElementById("start").onclick=()=>{
   document.getElementById("result").textContent="Waiting";
@@ -245,6 +245,23 @@ try {
       assert.equal(await page.locator("dialog").count(), 0);
       assert.equal(requests, 7);
     }
+    // Explicit startup verification uses the same managed overlay without a
+    // user clicking Continue. The first protected API shares the exchange.
+    const beforeStartup = requests;
+    await page.evaluate(() => configure("interactive", false, undefined, true));
+    await page.waitForFunction(() => mock.active === 1);
+    assert.equal(await page.locator("dialog[open]").count(), 0);
+    assert.equal(requests, beforeStartup);
+    await page.evaluate(() => {
+      window.startupToken = client.getToken();
+      mock.activate();
+    });
+    await dialog.getByRole("button", { name: "Verify you are human" }).click();
+    assert.equal(await page.evaluate(() => window.startupToken), "test-token");
+    assert.equal(await page.evaluate(() => client.getToken()), "test-token");
+    assert.equal(requests, beforeStartup + 1);
+    assert.equal(await page.locator("dialog").count(), 0);
+    await page.evaluate(() => client.stop());
     assert.deepEqual(errors, []);
     await page.close();
     console.log(

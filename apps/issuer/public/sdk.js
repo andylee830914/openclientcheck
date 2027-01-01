@@ -652,6 +652,15 @@ export function createClientCheck(options) {
           });
     },
   };
+  // Explicit opt-in prefetches a token, like Firebase App Check. Keep the
+  // default lazy: the issuer policy is learned only on the first exchange.
+  // An immediate API call joins the same in-flight exchange. Background
+  // failures must not become unhandled rejections or bypass the normal guard.
+  if (options.isTokenAutoRefreshEnabled === true) {
+    queueMicrotask(() => {
+      if (!stopped) void client.getToken().catch(() => {});
+    });
+  }
   return client;
 }
 

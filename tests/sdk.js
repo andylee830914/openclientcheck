@@ -38,8 +38,15 @@ async function fixture(t) {
   t.after(() => db.close());
   db.exec(readFileSync("deploy/migrations/registry/0001_apps.sql", "utf8"));
   db.exec(readFileSync("deploy/migrations/registry/0002_policies.sql", "utf8"));
-  db.exec(readFileSync("deploy/migrations/registry/0003_installation.sql", "utf8"));
-  db.exec(readFileSync("deploy/migrations/registry/0004_traffic_profiles.sql", "utf8"));
+  db.exec(
+    readFileSync("deploy/migrations/registry/0003_installation.sql", "utf8"),
+  );
+  db.exec(
+    readFileSync(
+      "deploy/migrations/registry/0004_traffic_profiles.sql",
+      "utf8",
+    ),
+  );
   db.prepare(
     "INSERT INTO apps(id, origins, enabled, debug) VALUES(?,?,1,0)",
   ).run(appId, origin);
@@ -277,4 +284,133 @@ test("browser SDK discovers configuration lazily and serializes fresh Turnstile 
 });
 test("the earlier standalone SDK factory remains a compatible alias", () => {
   assert.equal(createAppCheck, createClientCheck);
+});
+
+test("explicit auto-refresh prefetches before the first API request and shares the exchange", async (t) => {
+  let calls = 0,
+    challenges = 0;
+  let release;
+  const gate = new Promise((resolve) => {
+    release = resolve;
+  });
+  t.mock.method(globalThis, "fetch", async () => {
+    calls++;
+    await gate;
+    return Response.json({ token: "eager", expiresIn: 1800 });
+  });
+  const client = createClientCheck({
+    issuer,
+    appId,
+    isTokenAutoRefreshEnabled: true,
+    challenge: async () => {
+      challenges++;
+      return "proof";
+    },
+  });
+  t.after(() => client.stop());
+  await new Promise(setImmediate);
+  assert.equal(challenges, 1);
+  assert.equal(calls, 1);
+  const a = client.getToken(),
+    b = client.getToken();
+  release();
+  assert.deepEqual(await Promise.all([a, b]), ["eager", "eager"]);
+  assert.equal(await client.getToken(), "eager");
+  assert.equal(calls, 1);
+});
+
+test("disabled and inherited refresh modes stay lazy, and stop cancels queued initialization", async (t) => {
+  let calls = 0;
+  t.mock.method(globalThis, "fetch", async () => {
+    calls++;
+    return Response.json({
+      token: "regular",
+      expiresIn: 1800,
+      autoRefresh: true,
+    });
+  });
+  const options = { issuer, appId, challenge: async () => "proof" };
+  const disabled = createClientCheck({
+    ...options,
+    isTokenAutoRefreshEnabled: false,
+  });
+  const inherited = createClientCheck(options);
+  const canceled = createClientCheck({
+    ...options,
+    isTokenAutoRefreshEnabled: true,
+  });
+  canceled.stop();
+  t.after(() => {
+    disabled.stop();
+    inherited.stop();
+  });
+  await new Promise(setImmediate);
+  assert.equal(calls, 0);
+  assert.equal(await disabled.getToken(), "regular");
+  assert.equal(await inherited.getToken(), "regular");
+  assert.equal(calls, 2);
+});
+
+test("failed eager verification remains subject to cooldown and is safe to retry explicitly", async (t) => {
+  let now = 1000000,
+    calls = 0;
+  t.mock.method(Date, "now", () => now);
+  t.mock.method(Math, "random", () => 0);
+  t.mock.method(globalThis, "fetch", async () => {
+    calls++;
+    return calls === 1
+      ? Response.json({}, { status: 429, headers: { "Retry-After": "60" } })
+      : Response.json({ token: "recovered", expiresIn: 1800 });
+  });
+  const client = createClientCheck({
+    issuer,
+    appId,
+    isTokenAutoRefreshEnabled: true,
+    challenge: async () => "proof",
+  });
+  t.after(() => client.stop());
+  await new Promise(setImmediate);
+  assert.equal(calls, 1);
+  await assert.rejects(client.getToken(), { name: "ClientCheckRetryError" });
+  assert.equal(calls, 1);
+  now += 60000;
+  assert.equal(await client.getToken(), "recovered");
+  assert.equal(calls, 2);
+});
+
+test("auto-refresh renews around half the token lifetime while explicit false overrides issuer preference", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout", "Date"], now: 1000000 });
+  t.mock.method(Math, "random", () => 0.5);
+  let calls = 0;
+  t.mock.method(globalThis, "fetch", async () =>
+    Response.json({
+      token: "token-" + ++calls,
+      expiresIn: 1800,
+      autoRefresh: true,
+    }),
+  );
+  const options = { issuer, appId, challenge: async () => "proof" };
+  const enabled = createClientCheck({
+    ...options,
+    isTokenAutoRefreshEnabled: true,
+  });
+  const disabled = createClientCheck({
+    ...options,
+    isTokenAutoRefreshEnabled: false,
+  });
+  t.after(() => {
+    enabled.stop();
+    disabled.stop();
+  });
+  assert.equal(await enabled.getToken(), "token-1");
+  assert.equal(await disabled.getToken(), "token-2");
+  t.mock.timers.tick(900000);
+  await new Promise(setImmediate);
+  assert.equal(calls, 3);
+  assert.equal(await enabled.getToken(), "token-3");
+  assert.equal(await disabled.getToken(), "token-2");
+  enabled.stop();
+  t.mock.timers.tick(900000);
+  await new Promise(setImmediate);
+  assert.equal(calls, 3);
 });
