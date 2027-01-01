@@ -1,3 +1,4 @@
+export { SIGNING_ALGORITHMS, DEFAULT_SIGNING_ALGORITHM } from "./algorithms.js";
 export { verifier } from "./verify.js";
 export { appGuard } from "./guard.js";
 export { apiCheck, record, withSettings } from "./metrics.js";
@@ -14,6 +15,7 @@ export function createRequestVerifier({
   debugOnly = false,
   limited,
   headerName,
+  algorithms,
 }) {
   if (!issuer || !appId || !Array.isArray(origins) || !origins.length)
     throw Error("Pin issuer, app ID and allowed origins");
@@ -43,6 +45,7 @@ export function createRequestVerifier({
     provider,
     debugOnly,
     limited,
+    algorithms,
   });
   return async (request) => {
     const token = request.headers.get(credentialHeader);

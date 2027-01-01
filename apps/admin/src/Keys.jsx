@@ -1,6 +1,20 @@
 import React, { useEffect, useState } from "react";
-import { Button, LayerCard, LayerDialog, Badge } from "@cloudflare/kumo";
+import {
+  Button,
+  LayerCard,
+  LayerDialog,
+  Badge,
+  Select,
+} from "@cloudflare/kumo";
+import {
+  SIGNING_ALGORITHMS,
+  DEFAULT_SIGNING_ALGORITHM,
+} from "../../../packages/server/algorithms.js";
 const actions = {
+  replace: [
+    "Replace unsupported key",
+    "Generate a new supported signing key. All previous verification tokens will immediately become invalid. App settings and stored data are unaffected.",
+  ],
   initialize: [
     "Initialize keys",
     "Keep the existing signing key, or create the first key if none exists.",
@@ -23,7 +37,8 @@ export function Keys({ initial, api }) {
     [busy, lock] = useState(false),
     [error, show] = useState(false),
     [open, toggle] = useState(false),
-    [now, time] = useState(Date.now());
+    [now, time] = useState(Date.now()),
+    [algorithm, selectAlgorithm] = useState(null);
   useEffect(() => {
     const timer = setInterval(() => time(Date.now()), 1000);
     return () => clearInterval(timer);
@@ -37,14 +52,22 @@ export function Keys({ initial, api }) {
       </LayerCard>
     );
   const [label, hint] = actions[state.nextOp] || [];
+  const choosesAlgorithm = ["stage", "replace"].includes(state.nextOp);
+  const selectedAlgorithm =
+    algorithm ?? state.activeAlgorithm ?? DEFAULT_SIGNING_ALGORITHM;
   const wait = Math.max(0, Math.ceil((state.after - now) / 1000));
   async function run() {
     lock(true);
     show(false);
     try {
       set(
-        await api("/api/keys", { op: state.nextOp, revision: state.revision }),
+        await api("/api/keys", {
+          op: state.nextOp,
+          revision: state.revision,
+          ...(choosesAlgorithm ? { algorithm: selectedAlgorithm } : {}),
+        }),
       );
+      selectAlgorithm(null);
     } catch {
       show(true);
     } finally {
@@ -60,6 +83,7 @@ export function Keys({ initial, api }) {
           {
             {
               empty: "Not set up",
+              incompatible: "Replacement required",
               ready: "Active",
               staged: "New key ready",
               overlap: "Both keys available",
@@ -68,17 +92,25 @@ export function Keys({ initial, api }) {
         </Badge>
       </div>
       <p>
-        All apps use the same signing keys. Only public key IDs are shown
-        here, never private keys.
+        All apps use the same signing keys. Only public key IDs are shown here,
+        never private keys.
       </p>
       {[
-        ["Current signing key", state.active],
-        [state.phase === "staged" ? "Next signing key" : "Previous signing key", state.secondary],
+        ["Current signing key", state.active, state.activeAlgorithm],
+        [
+          state.phase === "staged"
+            ? "Next signing key"
+            : "Previous signing key",
+          state.secondary,
+          state.secondaryAlgorithm,
+        ],
       ].map(
-        ([title, id]) =>
+        ([title, id, alg]) =>
           id && (
             <div key={id} style={{ marginBottom: 16 }}>
-              <small>{title}</small>
+              <small>
+                {title} {alg && <Badge variant="outline">{alg}</Badge>}
+              </small>
               <br />
               <code style={{ overflowWrap: "anywhere" }}>{id}</code>
             </div>
@@ -88,10 +120,24 @@ export function Keys({ initial, api }) {
       {label ? (
         <>
           <p>{hint}</p>
+          {choosesAlgorithm && (
+            <Select
+              label="Signing algorithm"
+              value={selectedAlgorithm}
+              onValueChange={(value) => value && selectAlgorithm(value)}
+              items={SIGNING_ALGORITHMS.map((value) => ({
+                value,
+                label:
+                  value +
+                  (value === "RS256" ? " (compatible)" : " (post-quantum)"),
+              }))}
+            />
+          )}
+
           {wait > 0 && (
             <p role="timer">
-              Available at {new Date(state.after).toLocaleString("en-US")}{" "}
-              ({wait} seconds remaining)
+              Available at {new Date(state.after).toLocaleString("en-US")} (
+              {wait} seconds remaining)
             </p>
           )}
           <Button
@@ -104,7 +150,12 @@ export function Keys({ initial, api }) {
           <LayerDialog.Root open={open} onOpenChange={toggle}>
             <LayerDialog.Content>
               <LayerDialog.Title>{label}?</LayerDialog.Title>
-              <LayerDialog.Description>{hint}</LayerDialog.Description>
+              <LayerDialog.Description>
+                {hint}
+                {choosesAlgorithm
+                  ? " Selected algorithm: " + selectedAlgorithm + "."
+                  : ""}
+              </LayerDialog.Description>
               <LayerDialog.Body>
                 <div className="tools">
                   <Button disabled={busy} onClick={() => toggle(false)}>

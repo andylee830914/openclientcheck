@@ -15,8 +15,15 @@ async function fixture() {
   const db = new DatabaseSync(":memory:");
   db.exec(readFileSync("deploy/migrations/registry/0001_apps.sql", "utf8"));
   db.exec(readFileSync("deploy/migrations/registry/0002_policies.sql", "utf8"));
-  db.exec(readFileSync("deploy/migrations/registry/0003_installation.sql", "utf8"));
-  db.exec(readFileSync("deploy/migrations/registry/0004_traffic_profiles.sql", "utf8"));
+  db.exec(
+    readFileSync("deploy/migrations/registry/0003_installation.sql", "utf8"),
+  );
+  db.exec(
+    readFileSync(
+      "deploy/migrations/registry/0004_traffic_profiles.sql",
+      "utf8",
+    ),
+  );
   function prepare(sql) {
     const s = db.prepare(sql);
     let args = [];
@@ -42,7 +49,7 @@ async function fixture() {
     APP_CREDENTIALS: JSON.stringify({ viewer: pair, cms: pair }),
     SIGNING_KEY: JSON.stringify(
       await exportJWK(
-        (await generateKeyPair("ES256", { extractable: true })).privateKey,
+        (await generateKeyPair("RS256", { extractable: true })).privateKey,
       ),
     ),
     ...allowLimits(),
@@ -167,7 +174,9 @@ test("rotation prepublishes, overlaps and retires without leaking private materi
     JSON.stringify({ SIGNING_KEY: env.SIGNING_KEY }),
   );
   const step = (cmd) => {
-    execFileSync(process.execPath, [resolve("scripts/rotate.js"), cmd], { cwd });
+    execFileSync(process.execPath, [resolve("scripts/rotate.js"), cmd], {
+      cwd,
+    });
     Object.assign(env, JSON.parse(readFileSync(cwd + "/secrets.json")));
   };
   const token = async () => (await (await call("viewer")).json()).token;
@@ -483,4 +492,38 @@ test("streaming requests without a content length still enforce the actual byte 
     );
   assert.equal((await post("ok")).status, 200);
   assert.equal((await post("\u5927".repeat(1500))).status, 413);
+});
+
+test("static replacement preserves unrelated settings and does not bypass normal rotation", async (t) => {
+  const cwd = mkdtempSync(tmpdir() + "/key-replacement-");
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  const prior = await exportJWK(
+    (await generateKeyPair("ES256", { extractable: true })).privateKey,
+  );
+  const extra = await exportJWK(
+    (await generateKeyPair("ES256", { extractable: true })).publicKey,
+  );
+  writeFileSync(
+    cwd + "/secrets.json",
+    JSON.stringify({
+      SIGNING_KEY: JSON.stringify(prior),
+      EXTRA_PUBLIC_KEY: JSON.stringify(extra),
+      APP_ID: "fixture",
+      TURNSTILE_SECRET: "fixture-value",
+    }),
+  );
+  const execute = () =>
+    execFileSync(
+      process.execPath,
+      [resolve("scripts/rotate.js"), "replace", "ML-DSA-44"],
+      { cwd, stdio: "pipe" },
+    );
+  execute();
+  const saved = JSON.parse(readFileSync(cwd + "/secrets.json", "utf8"));
+  const current = JSON.parse(saved.SIGNING_KEY);
+  assert.equal(current.alg, "ML-DSA-44");
+  assert.equal(saved.EXTRA_PUBLIC_KEY, "");
+  assert.equal(saved.TURNSTILE_SECRET, "fixture-value");
+  assert.equal(saved.APP_ID, "fixture");
+  assert.throws(execute, /Use normal rotation/);
 });

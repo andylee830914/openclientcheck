@@ -58,3 +58,14 @@ for at most two minutes. Remove expired rows periodically with
 ## Configuration boundaries
 
 The issuer requires an exact HTTPS origin in production. Browser origins are not user authorization. Turnstile keys and signing material must be kept private except for the public site key and public JWKS. A valid JWT is not proof of application code integrity. Native mobile attestation, persistent anonymous sessions and native mobile SDKs are not currently included.
+
+
+## Signing algorithms
+
+The optional issuer variable `SIGNING_ALGORITHM` selects the initial
+managed signing key (RS256 by default); it does not rotate an existing key.
+The local setup and staging secret scripts also accept this environment
+variable. Supported values are RS256, ML-DSA-44, ML-DSA-65, and ML-DSA-87.
+Enable `webcrypto_modern_algorithms` in issuer and consuming Worker
+configurations using ML-DSA. See [signing key rotation](../guides/deploy/keys.md)
+for upgrades from unsupported keys and algorithm changes.

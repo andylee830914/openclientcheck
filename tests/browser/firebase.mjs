@@ -1,7 +1,8 @@
 import { allowLimits } from "../helpers/limit-fixture.js";
 import { chromium } from "playwright";
 import { createServer } from "vite";
-import { generateKeyPair, exportJWK, createLocalJWKSet } from "jose";
+import { createLocalJWKSet, decodeProtectedHeader } from "jose";
+import { generateSigningKey } from "../../apps/issuer/src/keys.js";
 import { DatabaseSync } from "node:sqlite";
 import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
@@ -13,12 +14,17 @@ const origin = "http://127.0.0.1:5199",
 const db = new DatabaseSync(":memory:");
 db.exec(readFileSync("deploy/migrations/registry/0001_apps.sql", "utf8"));
 db.exec(readFileSync("deploy/migrations/registry/0002_policies.sql", "utf8"));
-db.exec(readFileSync("deploy/migrations/registry/0003_installation.sql", "utf8"));
-db.exec(readFileSync("deploy/migrations/registry/0004_traffic_profiles.sql", "utf8"));
+db.exec(
+  readFileSync("deploy/migrations/registry/0003_installation.sql", "utf8"),
+);
+db.exec(
+  readFileSync("deploy/migrations/registry/0004_traffic_profiles.sql", "utf8"),
+);
 db.prepare("INSERT INTO apps(id,origins,enabled,debug) VALUES(?,?,1,0)").run(
   appId,
   origin,
 );
+const algorithm = process.env.SIGNING_ALGORITHM ?? "RS256";
 const env = {
   ISSUER: issuer,
   DB: {
@@ -42,11 +48,7 @@ const env = {
   APP_CREDENTIALS: JSON.stringify({
     viewer: { siteKey: "public", secret: "mock" },
   }),
-  SIGNING_KEY: JSON.stringify(
-    await exportJWK(
-      (await generateKeyPair("ES256", { extractable: true })).privateKey,
-    ),
-  ),
+  SIGNING_KEY: JSON.stringify(await generateSigningKey(algorithm)),
   ...allowLimits(),
 };
 const originalFetch = globalThis.fetch;
@@ -129,6 +131,7 @@ try {
   await page.goto(origin + "/tests/browser/firebase.html");
   await page.waitForFunction(() => !!window.sdk);
   const first = await page.evaluate(() => sdk.get(false));
+  assert.equal(decodeProtectedHeader(first.token).alg, algorithm);
   assert.equal((await verify(req(first.token))).aud, appId);
   assert.equal((await page.evaluate(() => sdk.get(false))).token, first.token);
   assert.equal(exchanges, 1);
@@ -150,6 +153,7 @@ try {
   console.log(
     JSON.stringify({
       sdk: "Firebase 13.5.0",
+      algorithm,
       browser: "Chromium",
       signedTokens: "real Worker",
       challenge: "mock Turnstile",

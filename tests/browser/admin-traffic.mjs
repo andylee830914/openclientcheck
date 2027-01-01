@@ -104,6 +104,43 @@ try {
       ),
       true,
     );
+    // The real Kumo key management screen can stage a post-quantum key
+    // without changing the active signing algorithm until confirmation.
+    await page.getByRole("tab", { name: "Keys", exact: true }).click();
+    const algorithm = page.getByRole("combobox", { name: "Signing algorithm" });
+    await algorithm.waitFor();
+    assert.match(await algorithm.innerText(), /RS256/);
+    await algorithm.click();
+    await page.getByRole("option", { name: /ML-DSA-44/ }).click();
+    await page.getByRole("button", { name: "Prepare new key" }).click();
+    await page
+      .getByRole("dialog")
+      .getByText(/Selected algorithm: ML-DSA-44/)
+      .waitFor();
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: "Confirm" })
+      .click();
+    await page.getByRole("button", { name: "Activate new key" }).waitFor();
+    await page.getByRole("button", { name: "Activate new key" }).click();
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: "Confirm" })
+      .click();
+    await page.getByRole("button", { name: "Retire old public key" }).waitFor();
+    await page.getByRole("button", { name: "Retire old public key" }).click();
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: "Confirm" })
+      .click();
+    await algorithm.waitFor();
+    assert.match(await algorithm.innerText(), /ML-DSA-44/);
+    assert.equal(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+      true,
+    );
     assert.deepEqual(errors, []);
     await page.close();
     console.log(

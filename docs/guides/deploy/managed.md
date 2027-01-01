@@ -9,7 +9,7 @@ slug: "deploy/managed"
 Use the README's Deploy to Cloudflare button from the public source repository.
 Cloudflare Workers Builds creates a new repository, Worker and dedicated D1
 databases in your own accounts: one for apps and limited-use token receipts,
-one for encrypted signing keys. The issuer generates its initial ES256 key
+one for encrypted signing keys. The issuer generates its initial RS256 key (or a configured ML-DSA key)
 automatically and supports managed rotation. No admin Worker or analytics is enabled.
 
 1. Choose an unused Worker name and **two new, separate** D1 databases (DB

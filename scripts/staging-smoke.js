@@ -1,3 +1,4 @@
+import { publicKey } from "../apps/issuer/src/keys.js";
 import assert from "node:assert/strict";
 const origin = process.argv[2];
 if (
@@ -21,9 +22,11 @@ assert.ok(
   Array.isArray(keys) &&
     keys.length &&
     keys.every(
-      (k) => k.kty === "EC" && k.crv === "P-256" && k.x && k.y && !("d" in k),
+      (k) =>
+        !["d", "p", "q", "dp", "dq", "qi", "priv"].some((field) => field in k),
     ),
 );
+for (const key of keys) assert.deepEqual(key, await publicKey(key));
 const cfg = await request("/config?appId=staging-viewer");
 assert.equal(cfg.status, 200);
 const values = await cfg.json();

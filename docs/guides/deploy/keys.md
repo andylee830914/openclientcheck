@@ -4,6 +4,52 @@ description: "Rotate keys while preserving token verification during the transit
 slug: "deploy/keys"
 ---
 
+## Signing algorithms
+
+New issuers use **RS256** (RSA-2048 and SHA-256) by default. The three
+RFC 9964 post-quantum algorithms, **ML-DSA-44**, **ML-DSA-65**, and
+**ML-DSA-87**, are optional. The signing key determines the JWT algorithm;
+the issuer never selects it from a request. A single key ring is shared by
+all apps on that issuer.
+
+Cloudflare Workers require the `webcrypto_modern_algorithms` compatibility flag
+for ML-DSA; issuer templates include it. Set the same flag on consuming Workers.
+Other backends need a compatible JOSE library and runtime. Verify support and
+header size limits before changing algorithms: ML-DSA signatures are larger
+than RSA signatures. RSA is a transition choice, not post-quantum protection.
+Use a trusted verifier policy such as `algorithms: ["ML-DSA-44"]` when only
+post-quantum tokens are allowed. During a normal algorithm rotation, allow
+both old and new supported algorithms explicitly until the old key is retired.
+
+Set `SIGNING_ALGORITHM` to a supported value when generating the initial key
+using the setup script or fresh managed installation. Existing keys are not
+changed by that setting. For later changes, use the key rotation sequence.
+
+## Upgrade from unsupported signing keys
+
+OpenClientCheck no longer issues or accepts ES256 (P-256). This is a breaking
+change for preview deployments. Upgrade consumers and the issuer together;
+expect previous tokens to become invalid. The legacy keys are never published
+or used for signing by the new issuer. Keep the existing database and wrapping
+secret backed up.
+
+For a managed issuer, deploy the updated issuer and Admin, then open **Keys**.
+An incompatible ring shows **Replacement required**. Select the new signing
+algorithm and confirm **Replace unsupported key**. This operation requires the
+same authorized key operator and current revision as normal rotation; it
+atomically replaces the incompatible ring without deleting the database,
+app settings, or analytics. It is not available with a supported active ring.
+Verify the new JWKS before using the issuer. This deliberately does not provide
+an overlap for unsupported tokens.
+
+For static deployments, securely back up the existing `secrets.json` and
+any unfinished rotation key. From the deployment checkout, run
+`npm run keys -- replace RS256` (or choose a supported ML-DSA algorithm).
+This replaces the signing key in the local secrets file, retaining other
+configuration. Deploy the updated code with the updated secrets and remove
+any stale EXTRA_PUBLIC_KEY secret. Previously issued tokens cannot be verified.
+Do not delete an initialized managed key database.
+
 ## Manual rotation
 
 One signing ring per issuer, shared across apps. Use the current private
@@ -11,7 +57,9 @@ secrets.json on a trusted machine and keep a secure backup. Do not edit keys
 concurrently. Each command changes local files only. Deploy with the same
 secrets file and config after EACH step. Verify the live JWKS each time.
 
-1. `npm run keys -- stage` publishes a second public key on deploy.
+1. `npm run keys -- stage` publishes a second public key on deploy. Supply
+   a supported algorithm, e.g. `npm run keys -- stage ML-DSA-44`, to change
+   algorithms; otherwise the current signing algorithm is retained.
    Keep .next-key private. Wait for deployment and verifier caches to refresh
    (at least the longest JWKS cache lifetime, including intermediaries).
 2. `npm run keys -- activate` signs with the new key on deploy. The previous
@@ -71,7 +119,8 @@ secret fails closed. Do not change ISSUER after initialization.
 
 ### Subsequent rotations
 
-- **Prepare new key** generates a new private key inside the issuer and publishes both
+- **Prepare new key** generates a new private key inside the issuer using the
+  selected algorithm and publishes both
   public keys. Wait **at least 15 minutes** and longer if any verifier or
   intermediary caches keys longer. Check JWKS propagation.
 - **Activate new key** switches signing and retains only the old public key in the current

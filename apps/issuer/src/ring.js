@@ -1,5 +1,14 @@
-import { generateKeyPair, exportJWK, base64url } from "jose";
-import { publicKey } from "./keys.js";
+import { base64url } from "jose";
+import {
+  publicKey,
+  signingAlgorithm,
+  isPrivateKey,
+  generateSigningKey,
+} from "./keys.js";
+import {
+  DEFAULT_SIGNING_ALGORITHM,
+  SIGNING_ALGORITHMS,
+} from "../../../packages/server/algorithms.js";
 const utf8 = new TextEncoder();
 async function wrapping(e, rev, iv) {
   if (!/^[a-f0-9]{64}$/i.test(e.KEY_WRAP_SECRET)) throw Error("Missing key");
@@ -61,9 +70,18 @@ async function store(e, state, rev, bootstrap = false) {
         ).bind(e.ISSUER, 1, sealed);
   return (await q.run()).meta.changes > 0;
 }
-async function generate() {
-  const { privateKey } = await generateKeyPair("ES256", { extractable: true });
-  return exportJWK(privateKey);
+// Legacy or unsupported keys must never be signed with or published.
+function unsupported(ring) {
+  try {
+    for (const key of [ring.active, ring.next, ring.previous].filter(Boolean))
+      signingAlgorithm(key);
+    return !ring.active;
+  } catch {
+    return true;
+  }
+}
+function initialAlgorithm(env) {
+  return env.SIGNING_ALGORITHM ?? DEFAULT_SIGNING_ALGORITHM;
 }
 // Bootstrap is enabled exclusively by the fresh installer entrypoint. The
 // initialization marker survives deletion of a ring and pins the database to
@@ -81,13 +99,19 @@ async function loadManaged(e) {
     if (concurrent) return concurrent;
     throw Error("Managed ring unavailable; restore the original ring");
   }
-  await store(e, { active: await generate() }, 0, true);
+  await store(
+    e,
+    { active: await generateSigningKey(initialAlgorithm(e)) },
+    0,
+    true,
+  );
   return load(e);
 }
 export async function signingKeys(e) {
   if (e.KEY_MODE === "managed") {
     const state = await loadManaged(e);
-    if (!state) throw Error("Managed ring unavailable");
+    if (!state || unsupported(state))
+      throw Error("Managed signing ring unavailable or unsupported");
     return { key: state.active, extra: state.next || state.previous };
   }
   if (e.KEY_MODE && e.KEY_MODE !== "prepare") throw Error("Unknown mode");
@@ -96,7 +120,7 @@ export async function signingKeys(e) {
     extra: e.EXTRA_PUBLIC_KEY ? JSON.parse(e.EXTRA_PUBLIC_KEY) : null,
   };
 }
-export async function command(e, op = "status", revision) {
+export async function command(e, op = "status", revision, algorithm) {
   if (
     !e.KEY_DB ||
     !["prepare", "managed"].includes(e.KEY_MODE) ||
@@ -107,6 +131,35 @@ export async function command(e, op = "status", revision) {
   const ring = e.KEY_MODE === "managed" ? await loadManaged(e) : await load(e);
   if (e.KEY_MODE === "managed" && !ring)
     throw Error("Managed ring unavailable");
+  if (
+    algorithm !== undefined &&
+    (!["stage", "replace"].includes(op) ||
+      !SIGNING_ALGORITHMS.includes(algorithm))
+  )
+    return { conflict: true };
+  // Replacement is explicit, authorized, revision-checked, and only
+  // available when an already-decrypted ring uses an unsupported algorithm.
+  // No legacy cryptographic verification or private-key fallback is enabled.
+  if (ring && unsupported(ring)) {
+    if (e.KEY_MODE !== "managed") throw Error("Unsupported signing ring");
+    if (op === "status")
+      return {
+        available: true,
+        phase: "incompatible",
+        revision: ring.revision,
+        nextOp: "replace",
+        after: 0,
+        active: null,
+        secondary: null,
+        activeAlgorithm: null,
+        secondaryAlgorithm: null,
+      };
+    if (op !== "replace" || revision !== ring.revision)
+      return { conflict: true };
+    const active = await generateSigningKey(algorithm ?? initialAlgorithm(e));
+    if (!(await store(e, { active }, ring.revision))) return { conflict: true };
+    return command(e);
+  }
   const phase = !ring
     ? "empty"
     : ring.next
@@ -130,6 +183,8 @@ export async function command(e, op = "status", revision) {
       after: ring?.after ?? 0,
       active: ring ? (await publicKey(ring.active)).kid : null,
       secondary: other ? (await publicKey(other)).kid : null,
+      activeAlgorithm: ring ? signingAlgorithm(ring.active) : null,
+      secondaryAlgorithm: other ? signingAlgorithm(other) : null,
     };
   if (
     op !== nextOp ||
@@ -141,14 +196,18 @@ export async function command(e, op = "status", revision) {
   let state;
   if (op === "initialize") {
     if (e.KEY_MODE !== "prepare") return { conflict: true };
-    const active = e.SIGNING_KEY ? JSON.parse(e.SIGNING_KEY) : await generate();
-    if (!active.d) throw Error();
+    const active = e.SIGNING_KEY
+      ? JSON.parse(e.SIGNING_KEY)
+      : await generateSigningKey(initialAlgorithm(e));
+    if (!isPrivateKey(active)) throw Error("Missing private key");
     await publicKey(active);
     state = { active };
   } else if (op === "stage") {
     state = {
       active: ring.active,
-      next: await generate(),
+      next: await generateSigningKey(
+        algorithm ?? signingAlgorithm(ring.active),
+      ),
       after: Date.now() + 900000,
     };
   } else if (op === "activate") {

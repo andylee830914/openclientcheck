@@ -15,9 +15,14 @@ export default {
 
 // A named service binding only. No public HTTP route exposes key operations.
 export class KeyAdmin extends WorkerEntrypoint {
-  async rotation(op, revision) {
+  async rotation(op, revision, algorithm) {
     try {
-      return await command(managedInstallEnv(this.env), op, revision);
+      return await command(
+        managedInstallEnv(this.env),
+        op,
+        revision,
+        algorithm,
+      );
     } catch {
       return { failed: true };
     }

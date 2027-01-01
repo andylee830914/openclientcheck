@@ -1,14 +1,22 @@
 import { allowLimits } from "./helpers/limit-fixture.js";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { generateKeyPair, exportJWK, createLocalJWKSet, SignJWT } from "jose";
+import {
+  generateKeyPair,
+  exportJWK,
+  createLocalJWKSet,
+  SignJWT,
+  decodeProtectedHeader,
+} from "jose";
+import { generateSigningKey, publicKey } from "../apps/issuer/src/keys.js";
+import { createRequestVerifier } from "../packages/server/index.js";
 import worker from "../apps/issuer/src/worker.js";
 import { verifier } from "../packages/server/verify.js";
 import { createAppCheck } from "../apps/issuer/public/sdk.js";
 const issuer = "https://check.example",
   origin = "https://app.example",
   appId = "web";
-const { privateKey } = await generateKeyPair("ES256", { extractable: true });
+const { privateKey } = await generateKeyPair("RS256", { extractable: true });
 const env = {
   ISSUER: issuer,
   ORIGINS: origin,
@@ -58,7 +66,7 @@ test("exchange and verify in Worker and backend", async (t) => {
 });
 test("expired token", async () => {
   const token = await new SignJWT({ origin })
-    .setProtectedHeader({ alg: "ES256", typ: "openclientcheck+jwt" })
+    .setProtectedHeader({ alg: "RS256", typ: "openclientcheck+jwt" })
     .setIssuer(issuer)
     .setAudience(appId)
     .setJti("test")
@@ -276,4 +284,82 @@ test("a dedicated playground cannot exercise the production application's protec
   );
   const invalid = { ...e, PLAYGROUND_APP_ID: "bad app" };
   assert.equal((await send("/", {}, invalid)).status, 503);
+});
+
+test("all supported algorithms issue and verify JWTs with public-only keys and pinned policies", async (t) => {
+  mock(t, valid);
+  for (const algorithm of ["RS256", "ML-DSA-44", "ML-DSA-65", "ML-DSA-87"]) {
+    const key = await generateSigningKey(algorithm);
+    const e = { ...env, SIGNING_KEY: JSON.stringify(key) };
+    const response = await send("/.well-known/jwks.json", undefined, e);
+    assert.equal(response.status, 200);
+    const { keys: published } = await response.json();
+    assert.deepEqual(published, [await publicKey(key)]);
+    assert.equal(published[0].alg, algorithm);
+    for (const privateField of ["d", "p", "q", "dp", "dq", "qi", "oth", "priv"])
+      assert.ok(!(privateField in published[0]));
+    const issued = await exchange(origin, e);
+    assert.equal(issued.status, 200);
+    const { token } = await issued.json();
+    assert.equal(decodeProtectedHeader(token).alg, algorithm);
+    const jwks = createLocalJWKSet({ keys: published });
+    const verify = createRequestVerifier({
+      issuer,
+      appId,
+      origins: [origin],
+      keys: jwks,
+      algorithms: [algorithm],
+    });
+    const request = new Request(origin + "/api", {
+      headers: { "X-App-Check": token, Origin: origin },
+    });
+    assert.equal((await verify(request)).aud, appId);
+    const wrong = algorithm === "RS256" ? "ML-DSA-44" : "RS256";
+    await assert.rejects(
+      createRequestVerifier({
+        issuer,
+        appId,
+        origins: [origin],
+        keys: jwks,
+        algorithms: [wrong],
+      })(request),
+    );
+    assert.equal(
+      (await send("/protected", { headers: { "X-App-Check": token } }, e))
+        .status,
+      200,
+    );
+  }
+});
+test("valid legacy ES256 tokens are rejected even when their public keys are supplied", async (t) => {
+  mock(t, valid);
+  const pair = await generateKeyPair("ES256", { extractable: true });
+  const key = await exportJWK(pair.privateKey);
+  const publicJwk = await exportJWK(pair.publicKey);
+  const token = await new SignJWT({ origin, provider: "turnstile" })
+    .setProtectedHeader({ alg: "ES256", typ: "openclientcheck+jwt" })
+    .setIssuer(issuer)
+    .setAudience(appId)
+    .setIssuedAt()
+    .setExpirationTime("30s")
+    .setJti("legacy")
+    .sign(pair.privateKey);
+  await assert.rejects(
+    verifier(issuer, appId, createLocalJWKSet({ keys: [publicJwk] }))(token),
+    { code: "ERR_JOSE_ALG_NOT_ALLOWED" },
+  );
+  assert.throws(
+    () => verifier(issuer, appId, keys, { algorithms: ["ES256"] }),
+    /Unsupported signing algorithm/,
+  );
+  assert.throws(
+    () => verifier(issuer, appId, keys, { algorithms: [] }),
+    /Unsupported signing algorithm/,
+  );
+  const e = { ...env, SIGNING_KEY: JSON.stringify(key) };
+  assert.equal(
+    (await send("/.well-known/jwks.json", undefined, e)).status,
+    503,
+  );
+  assert.equal((await exchange(origin, e)).status, 503);
 });

@@ -13,11 +13,16 @@ export function appGuard(
     route = 0,
     keys,
     headerName,
+    algorithms,
   },
 ) {
   if (!issuer || !appId) throw Error("Pin issuer and app ID");
   const limited = action === undefined ? undefined : { db: env.DB, action };
-  const verify = verifier(issuer, appId, keys, { provider, limited });
+  const verify = verifier(issuer, appId, keys, {
+    provider,
+    limited,
+    algorithms,
+  });
   return async (request) => {
     try {
       let policy;

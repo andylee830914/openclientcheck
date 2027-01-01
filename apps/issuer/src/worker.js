@@ -27,12 +27,19 @@ async function keyset(env) {
   const primary = await publicKey(key);
   const jwks = { keys: [primary] };
   if (extra) jwks.keys.push(await publicKey(extra));
-  const entry = { identity, key, kid: primary.kid, jwks, imported: null };
+  const entry = {
+    identity,
+    key,
+    kid: primary.kid,
+    alg: primary.alg,
+    jwks,
+    imported: null,
+  };
   currentKeyset = entry;
   return entry;
 }
 async function signingKey(entry) {
-  if (!entry.imported) entry.imported = await importJWK(entry.key, "ES256");
+  if (!entry.imported) entry.imported = await importJWK(entry.key, entry.alg);
   return entry.imported;
 }
 async function readProof(req) {
@@ -286,7 +293,7 @@ async function route(req, e) {
     ...(limited ? { action: body.action } : {}),
   })
     .setProtectedHeader({
-      alg: "ES256",
+      alg: keys.alg,
       kid,
       typ: limited
         ? "openclientcheck-limited+jwt"

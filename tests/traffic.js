@@ -180,7 +180,7 @@ test("30-minute issuance, cacheable config and the limited token lifetime remain
       action: "openclientcheck",
     }),
   );
-  const { privateKey } = await generateKeyPair("ES256", { extractable: true });
+  const { privateKey } = await generateKeyPair("RS256", { extractable: true });
   const env = {
     ...allowLimits(),
     ISSUER: issuer,
