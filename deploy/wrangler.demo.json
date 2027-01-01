@@ -113,15 +113,21 @@
     "CHECK_MODE": "enforce",
     "AUTO_REFRESH": false,
     "RATE_PROFILE": "low",
-    "ISSUER": "https://openclientcheck-demo.yhlee.workers.dev",
+    "ISSUER": "https://openclientcheck-demo.andylee.tw",
     "APP_ID": "public-demo",
-    "ORIGINS": "https://openclientcheck-demo.yhlee.workers.dev",
+    "ORIGINS": "https://openclientcheck-demo.andylee.tw,https://openclientcheck.andylee.tw",
     "PLAYGROUND_ENABLED": "true",
     "METRICS_ENABLED": "false"
   },
   "preview_urls": false,
-  "workers_dev": true,
+  "workers_dev": false,
   "limits": {
     "cpu_ms": 25
-  }
+  },
+  "routes": [
+    {
+      "pattern": "openclientcheck-demo.andylee.tw",
+      "custom_domain": true
+    }
+  ]
 }

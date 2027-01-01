@@ -1,5 +1,6 @@
 ---
 import DocsLayout from "../layouts/DocsLayout.astro";
+import LiveDemo from "../components/LiveDemo.astro";
 import {
   getDocsStaticPaths,
   getDocsPage,
@@ -69,5 +70,6 @@ const socialImage = entry.data.socialImage ?? ogImageUrl;
   collection={entry.collection}
   entryId={entry.id}
 >
+  {currentSlug === "/" && <LiveDemo />}
   <Content components={components} />
 </DocsLayout>
