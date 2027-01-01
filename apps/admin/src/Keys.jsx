@@ -120,33 +120,38 @@ export function Keys({ initial, api }) {
       {label ? (
         <>
           <p>{hint}</p>
-          {choosesAlgorithm && (
-            <Select
-              label="Signing algorithm"
-              value={selectedAlgorithm}
-              onValueChange={(value) => value && selectAlgorithm(value)}
-              items={SIGNING_ALGORITHMS.map((value) => ({
-                value,
-                label:
-                  value +
-                  (value === "RS256" ? " (compatible)" : " (post-quantum)"),
-              }))}
-            />
-          )}
-
+          <div className="flex flex-col items-start gap-3 sm:flex-row sm:flex-wrap sm:items-end">
+            {choosesAlgorithm && (
+              <div className="w-full min-w-0 sm:w-auto sm:max-w-full">
+                <Select
+                  label="Signing algorithm"
+                  value={selectedAlgorithm}
+                  onValueChange={(value) => value && selectAlgorithm(value)}
+                  items={SIGNING_ALGORITHMS.map((value) => ({
+                    value,
+                    label:
+                      value +
+                      (value === "RS256" ? " (compatible)" : " (post-quantum)"),
+                  }))}
+                  className="w-full"
+                  disabled={busy}
+                />
+              </div>
+            )}
+            <Button
+              variant="primary"
+              disabled={busy || !!wait || error}
+              onClick={() => toggle(true)}
+            >
+              {label}
+            </Button>
+          </div>
           {wait > 0 && (
             <p role="timer">
               Available at {new Date(state.after).toLocaleString("en-US")} (
               {wait} seconds remaining)
             </p>
           )}
-          <Button
-            variant="primary"
-            disabled={busy || !!wait || error}
-            onClick={() => toggle(true)}
-          >
-            {label}
-          </Button>
           <LayerDialog.Root open={open} onOpenChange={toggle}>
             <LayerDialog.Content>
               <LayerDialog.Title>{label}?</LayerDialog.Title>

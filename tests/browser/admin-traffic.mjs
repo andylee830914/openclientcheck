@@ -110,6 +110,19 @@ try {
     const algorithm = page.getByRole("combobox", { name: "Signing algorithm" });
     await algorithm.waitFor();
     assert.match(await algorithm.innerText(), /RS256/);
+    const prepare = page.getByRole("button", { name: "Prepare new key" });
+    const selectorBox = await algorithm.boundingBox();
+    const actionBox = await prepare.boundingBox();
+    if (viewport.width >= 640) {
+      assert.ok(actionBox.x >= selectorBox.x + selectorBox.width + 8,
+        "Desktop action must sit to the right with a gap.");
+      assert.ok(Math.abs(actionBox.y + actionBox.height - selectorBox.y - selectorBox.height) <= 2,
+        "Align the button with the select trigger, not its label.");
+    } else {
+      assert.ok(actionBox.y >= selectorBox.y + selectorBox.height + 8,
+        "Mobile controls must stack with a visible gap.");
+    }
+    assert.ok(actionBox.x + actionBox.width <= viewport.width);
     await algorithm.click();
     await page.getByRole("option", { name: /ML-DSA-44/ }).click();
     await page.getByRole("button", { name: "Prepare new key" }).click();
