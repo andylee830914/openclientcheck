@@ -42,16 +42,20 @@ To upgrade an existing installation, use the [update workflow](docs/guides/deplo
 
 ## Integrate
 
-Install the SDKs from npm after their first public release, or build matching local tarballs with `npm run sdk:pack` from this repository. See the [Quickstart](docs/guides/quickstart.md) for installation options.
+Install the SDKs directly from npm in your application. Choose the browser SDK or Firebase adapter, and the server SDK or Hono middleware for your backend. See the [Quickstart](docs/guides/quickstart.md) and [latest release](https://github.com/andylee830914/openclientcheck/releases/latest).
 
 | Package                     | Purpose                    |
 | --------------------------- | -------------------------- |
-| `@openclientcheck/web`      | Standalone browser SDK     |
-| `@openclientcheck/firebase` | Firebase App Check adapter |
-| `@openclientcheck/server`   | Backend verification       |
-| `@openclientcheck/hono`     | Hono middleware            |
+| [`@openclientcheck/web`](https://www.npmjs.com/package/@openclientcheck/web)      | Standalone browser SDK     |
+| [`@openclientcheck/firebase`](https://www.npmjs.com/package/@openclientcheck/firebase) | Firebase App Check adapter |
+| [`@openclientcheck/server`](https://www.npmjs.com/package/@openclientcheck/server)   | Backend verification       |
+| [`@openclientcheck/hono`](https://www.npmjs.com/package/@openclientcheck/hono)     | Hono middleware            |
 
 ### Firebase App Check
+
+```sh
+npm install @openclientcheck/firebase firebase@^13.5.0
+```
 
 Use the official SDK with a dedicated Firebase app instance for OpenClientCheck-protected APIs.
 
@@ -77,6 +81,10 @@ OpenClientCheck JWTs are not Firebase-issued tokens and cannot authorize Firebas
 
 ### Without Firebase
 
+```sh
+npm install @openclientcheck/web
+```
+
 ```js
 import { createClientCheck } from "@openclientcheck/web";
 
@@ -89,6 +97,10 @@ await fetch("/api/data", { headers: { "X-App-Check": token } });
 ```
 
 ### Verify on your backend
+
+```sh
+npm install @openclientcheck/server
+```
 
 ```js
 import { createRequestVerifier } from "@openclientcheck/server";
