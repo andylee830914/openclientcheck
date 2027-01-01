@@ -23,7 +23,7 @@ It is an alternative to Firebase App Check for web apps and custom backends. Use
 ## How it works
 
 1. Your application requests a fresh attestation through Turnstile or a trusted custom provider.
-2. Your issuer verifies the attestation and signs a short-lived ES256 JWT.
+2. Your issuer verifies the attestation and signs a short-lived JWT using RS256 or ML-DSA.
 3. Your application sends the JWT in an `X-App-Check` header.
 4. Your API verifies the signature, issuer, application and origin using cached public keys.
 

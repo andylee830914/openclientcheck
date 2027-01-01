@@ -1,4 +1,4 @@
-import { generateKeyPair, exportJWK } from "jose";
+import { generateSigningKey } from "../apps/issuer/src/keys.js";
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { parseArgs } from "node:util";
@@ -47,8 +47,9 @@ if (
   (widget.clearance_level && widget.clearance_level !== "no_clearance")
 )
   throw Error("The widget must be scoped exclusively to the staging hostname");
-const { privateKey } = await generateKeyPair("ES256", { extractable: true });
-const signingKey = JSON.stringify(await exportJWK(privateKey));
+const signingKey = JSON.stringify(
+  await generateSigningKey(process.env.SIGNING_ALGORITHM),
+);
 const secrets = cfg.d1_databases?.length
   ? {
       SIGNING_KEY: signingKey,

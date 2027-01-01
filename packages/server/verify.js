@@ -1,3 +1,4 @@
+import { verificationAlgorithms } from "./algorithms.js";
 import { consume } from "./replay.js";
 import { createRemoteJWKSet, jwtVerify } from "jose";
 
@@ -5,7 +6,7 @@ export function verifier(
   issuer,
   appId,
   keys = createRemoteJWKSet(new URL("/.well-known/jwks.json", issuer)),
-  { debugOnly = false, provider = "turnstile", limited } = {},
+  { debugOnly = false, provider = "turnstile", limited, algorithms } = {},
 ) {
   if (!["turnstile", "custom"].includes(provider))
     throw Error("Unknown provider");
@@ -17,12 +18,13 @@ export function verifier(
       !/^[-a-zA-Z0-9_.:]{1,64}$/.test(limited.action))
   )
     throw Error("Invalid limited-use policy");
+  const acceptedAlgorithms = verificationAlgorithms(algorithms);
   const expected = debugOnly ? "debug" : provider;
   return async (token, context) => {
     const { payload } = await jwtVerify(token, keys, {
       issuer,
       audience: appId,
-      algorithms: ["ES256"],
+      algorithms: acceptedAlgorithms,
       typ: limited
         ? "openclientcheck-limited+jwt"
         : expected === "turnstile"

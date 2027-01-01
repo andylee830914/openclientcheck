@@ -30,7 +30,8 @@
     "admin:access": "node scripts/admin-install.js access",
     "admin:test:browser": "node tests/browser/admin-traffic.mjs",
     "overlay:test:browser": "node tests/browser/verification-overlay.mjs",
-    "upgrade": "node scripts/sync-upstream.js"
+    "upgrade": "node scripts/sync-upstream.js",
+    "test:worker:signing": "node tests/worker/signing.mjs"
   },
   "dependencies": {
     "@cloudflare/kumo": "^2.22.0",

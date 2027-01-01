@@ -4,7 +4,10 @@ import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import { initialAppSql } from "./deploy.js";
-import { trafficBindings, trafficMetadata } from "../apps/issuer/src/traffic.js";
+import {
+  trafficBindings,
+  trafficMetadata,
+} from "../apps/issuer/src/traffic.js";
 
 const labelPattern = /^[a-z0-9](?:[a-z0-9-]{0,17}[a-z0-9])?$/;
 const subdomainPattern = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
@@ -64,6 +67,7 @@ export function stagingPlan({
     account_id: accountId,
     main: "../../examples/staging/worker.js",
     compatibility_date: "2026-06-01",
+    compatibility_flags: ["webcrypto_modern_algorithms"],
     workers_dev: true,
     preview_urls: false,
     assets: {

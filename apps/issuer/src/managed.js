@@ -4,9 +4,9 @@ export { default } from "./worker.js";
 
 // Named RPC entrypoint, never mounted as a public HTTP path.
 export class KeyAdmin extends WorkerEntrypoint {
-  async rotation(op, revision) {
+  async rotation(op, revision, algorithm) {
     try {
-      return await command(this.env, op, revision);
+      return await command(this.env, op, revision, algorithm);
     } catch {
       return { failed: true };
     }

@@ -84,3 +84,16 @@ For a migration from an API expecting a different credential header, specify the
 
 
 For optional monitoring and current registry policy checks, see [security metrics](../deploy/metrics.md). The token-only verifier does not query current policy or immediately observe app disablement.
+
+
+## Signing algorithm policy
+
+The verifier accepts RS256 and ML-DSA-44/65/87 by default; ES256 is not supported.
+Set a trusted `algorithms` list on `createRequestVerifier`, `appGuard`, the
+Hono middleware, or the low-level `verifier` options to require specific
+algorithms (for example, `["ML-DSA-44"]`). Never take that policy from a request
+or accept a different issuer's JWKS. A normal signing algorithm rotation
+requires consumers to accept both supported algorithms during overlap.
+Cloudflare consuming Workers need the `webcrypto_modern_algorithms` flag for
+ML-DSA. Other runtimes must support RFC 9964; oversized HTTP headers should
+be checked end to end before choosing the larger signatures.

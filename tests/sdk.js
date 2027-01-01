@@ -75,7 +75,7 @@ async function fixture(t) {
     }),
     SIGNING_KEY: JSON.stringify(
       await exportJWK(
-        (await generateKeyPair("ES256", { extractable: true })).privateKey,
+        (await generateKeyPair("RS256", { extractable: true })).privateKey,
       ),
     ),
     ...allowLimits(),

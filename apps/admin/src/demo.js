@@ -4,6 +4,7 @@ let keys = {
   nextOp: "stage",
   revision: 1,
   active: "demo-current",
+  activeAlgorithm: "RS256",
   after: 0,
 };
 import {
@@ -31,6 +32,7 @@ export function demo(path, value) {
         phase: "staged",
         nextOp: "activate",
         secondary: "demo-" + keys.revision,
+        secondaryAlgorithm: value.algorithm ?? keys.activeAlgorithm,
       };
     if (value?.op === "activate")
       keys = {
@@ -39,9 +41,17 @@ export function demo(path, value) {
         nextOp: "retire",
         active: keys.secondary,
         secondary: keys.active,
+        activeAlgorithm: keys.secondaryAlgorithm,
+        secondaryAlgorithm: keys.activeAlgorithm,
       };
     if (value?.op === "retire")
-      keys = { ...keys, phase: "ready", nextOp: "stage", secondary: null };
+      keys = {
+        ...keys,
+        phase: "ready",
+        nextOp: "stage",
+        secondary: null,
+        secondaryAlgorithm: null,
+      };
     if (value) keys.revision++;
     return { ...keys };
   }

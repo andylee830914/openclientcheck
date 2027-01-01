@@ -2,6 +2,7 @@
   "name": "openclientcheck",
   "main": "../apps/issuer/src/managed.js",
   "compatibility_date": "2026-06-01",
+  "compatibility_flags": ["webcrypto_modern_algorithms"],
   "assets": {
     "directory": "../apps/issuer/public",
     "binding": "ASSETS",

@@ -11,7 +11,13 @@ export interface LimitedPolicy {
   db: ReplayDatabase;
   action: string;
 }
+export type SigningAlgorithm =
+  "RS256" | "ML-DSA-44" | "ML-DSA-65" | "ML-DSA-87";
+export const SIGNING_ALGORITHMS: readonly SigningAlgorithm[];
+export const DEFAULT_SIGNING_ALGORITHM: SigningAlgorithm;
 export interface VerificationOptions {
+  /** Pin to a trusted subset; defaults to all supported algorithms. */
+  algorithms?: readonly SigningAlgorithm[];
   provider?: "turnstile" | "custom";
   debugOnly?: boolean;
   limited?: LimitedPolicy;
@@ -56,6 +62,7 @@ export function appGuard(
     route?: number;
     keys?: VerificationKey;
     headerName?: string;
+    algorithms?: readonly SigningAlgorithm[];
   },
 ): (request: Request) => Promise<Decision>;
 export function apiCheck(
@@ -66,6 +73,7 @@ export function apiCheck(
     route?: number;
     origins?: string[];
     headerName?: string;
+    algorithms?: readonly SigningAlgorithm[];
   },
 ): (request: Request) => Promise<Decision>;
 export function record(

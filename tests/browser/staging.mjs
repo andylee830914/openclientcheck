@@ -46,7 +46,7 @@ try {
       ...p.config.vars,
       SIGNING_KEY: JSON.stringify(
         await exportJWK(
-          (await generateKeyPair("ES256", { extractable: true })).privateKey,
+          (await generateKeyPair("RS256", { extractable: true })).privateKey,
         ),
       ),
       TURNSTILE_SECRET: "mock-private",

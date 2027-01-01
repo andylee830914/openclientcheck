@@ -8,7 +8,7 @@ Use the SDK for ordinary browser integration. The following interface describes 
 
 | Method | Path | Purpose |
 | --- | --- | --- |
-| GET | `/.well-known/jwks.json` | Public signing keys for ES256 verification |
+| GET | `/.well-known/jwks.json` | Public signing keys for RS256 or ML-DSA verification |
 | GET | `/config?appId=viewer` | Public app configuration |
 | POST | `/exchange?appId=viewer` | Exchange a fresh attestation for a JWT |
 | GET | `/protected?appId=viewer` | Built-in demonstration API |

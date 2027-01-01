@@ -1,3 +1,4 @@
+import { SIGNING_ALGORITHMS } from "../../packages/server/algorithms.js";
 import { manage } from "../issuer/src/registry.js";
 import { createRemoteJWKSet, jwtVerify } from "jose";
 let jwks, previous;
@@ -52,7 +53,8 @@ export async function handle(req, e, auth = authenticate) {
       )
         return reply({ denied: true }, 403);
       let op = "status",
-        revision = 0;
+        revision = 0,
+        algorithm;
       if (req.method !== "GET") {
         if (
           req.method !== "PUT" ||
@@ -62,14 +64,20 @@ export async function handle(req, e, auth = authenticate) {
           return reply({}, 403);
         const v = await req.json().catch(() => null);
         if (
-          !["initialize", "stage", "activate", "retire"].includes(v?.op) ||
-          !Number.isSafeInteger(v?.revision)
+          !["initialize", "stage", "activate", "retire", "replace"].includes(
+            v?.op,
+          ) ||
+          !Number.isSafeInteger(v?.revision) ||
+          (v.algorithm !== undefined &&
+            (!["stage", "replace"].includes(v.op) ||
+              !SIGNING_ALGORITHMS.includes(v.algorithm)))
         )
           return reply({}, 400);
         op = v.op;
         revision = v.revision;
+        algorithm = v.algorithm;
       }
-      const result = await e.KEY_ADMIN.rotation(op, revision);
+      const result = await e.KEY_ADMIN.rotation(op, revision, algorithm);
       if (result.failed) return reply({}, 503);
       if (result.conflict) return reply({}, 409);
       return reply(result);
