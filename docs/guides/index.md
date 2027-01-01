@@ -2,7 +2,7 @@
 title: "OpenClientCheck"
 description: "Verify clients without identifying users."
 seoTitle: "Open-source Firebase App Check Alternative"
-seoDescription: "An open-source, self-hosted alternative to Firebase App Check for web apps and custom APIs, powered by Cloudflare Workers and Turnstile."
+seoDescription: "Open-source, self-hosted Firebase App Check alternative for web apps and APIs, powered by Cloudflare Workers and Turnstile, with optional post-quantum ML-DSA signing."
 slug: "index"
 ---
 
@@ -28,6 +28,12 @@ It is an alternative to Firebase App Check for web apps and custom backends. Use
 4. Your API verifies the signature, issuer, application and origin using cached public keys.
 
 No database lookup is required to verify a reusable token. Managed installations can also issue limited-use, action-bound tokens backed by atomic D1 consumption.
+
+## Post-quantum signing
+
+Use RS256 for broad backend compatibility, or opt into NIST-standardized ML-DSA for quantum-resistant token signatures. OpenClientCheck supports ML-DSA-44, ML-DSA-65 and ML-DSA-87 through native Web Crypto. No separate cryptography service is required.
+
+Short-lived app attestation tokens do not need post-quantum signatures for every deployment. Choose the algorithm that fits your compatibility, security and request size requirements. See [signing algorithms and key rotation](deploy/keys.md#signing-algorithms).
 
 ## Choose a deployment mode
 

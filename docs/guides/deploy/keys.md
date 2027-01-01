@@ -1,6 +1,6 @@
 ---
 title: "Signing key rotation"
-description: "Rotate keys while preserving token verification during the transition."
+description: "Choose RS256 or post-quantum ML-DSA signing and rotate keys safely."
 slug: "deploy/keys"
 ---
 
@@ -20,6 +20,18 @@ than RSA signatures. RSA is a transition choice, not post-quantum protection.
 Use a trusted verifier policy such as `algorithms: ["ML-DSA-44"]` when only
 post-quantum tokens are allowed. During a normal algorithm rotation, allow
 both old and new supported algorithms explicitly until the old key is retired.
+
+### Choosing an ML-DSA parameter set
+
+All three options follow [NIST FIPS 204](https://csrc.nist.gov/pubs/fips/204/final) and [RFC 9964](https://www.rfc-editor.org/rfc/rfc9964.html). Signature sizes below are raw bytes, before JWT base64url encoding.
+
+| Algorithm | NIST security category | Signature size | Suggested use |
+| --- | ---: | ---: | --- |
+| ML-DSA-44 | 2 | 2,420 B | Minimize JWT size for frequently called APIs |
+| ML-DSA-65 | 3 | 3,309 B | Balanced post-quantum choice; NIST recommends this parameter set by default |
+| ML-DSA-87 | 5 | 4,627 B | Higher security margin when larger tokens are acceptable |
+
+RS256 remains the default for interoperability. ML-DSA protects token signature authenticity against known quantum attacks; it does not make the entire application quantum-resistant. In particular, Turnstile, TLS and other infrastructure have separate security properties. Short-lived tokens reduce exposure but do not protect a quantum-vulnerable signing key from future forgery. Switching algorithms is optional; benchmark real workloads and check proxy header limits first.
 
 Set `SIGNING_ALGORITHM` to a supported value when generating the initial key
 using the setup script or fresh managed installation. Existing keys are not
