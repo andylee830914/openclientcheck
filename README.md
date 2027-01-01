@@ -14,6 +14,8 @@ An open-source, self-hosted client attestation service for Cloudflare Workers. A
 
 ## Quick start
 
+[Try the live demo](https://openclientcheck-demo.andylee.tw/) to compare protected requests with and without client verification. No installation or account required.
+
 Requires Node.js 24.
 
 ```sh
@@ -108,7 +110,7 @@ export async function handler(request) {
 
 ## Documentation
 
-Read the [official documentation](https://www.andylee.tw/openclientcheck/) for deployment, integration, and security guides. The [Nimbus site](apps/docs/README.md) includes searchable guides and Markdown for agents.
+Read the [official documentation](https://openclientcheck.andylee.tw/) for deployment, integration, and security guides. The [Nimbus site](apps/docs/README.md) includes searchable guides and Markdown for agents.
 
 - [User guides and reference](docs/README.md)
 - [Deployment](docs/guides/deploy/managed.md) and [isolated staging](docs/guides/deploy/staging.md)

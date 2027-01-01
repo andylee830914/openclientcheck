@@ -77,6 +77,9 @@ for (const [tag, attr, value] of [
 }
 assert.match(homepage, /<h1\b[^>]*>OpenClientCheck<\/h1>/);
 assert.ok(homepage.includes("Verify clients without identifying users."));
+assert.ok(homepage.includes("data-occ-live-demo"), "Homepage must contain the embedded demo");
+assert.ok(!homepage.match(/<iframe\b[^>]*openclientcheck-demo/), "Demo must use the native SDK, not an iframe");
+assert.ok(homepage.includes("https://openclientcheck-demo.andylee.tw/"), "Standalone fallback must be available");
 const firebasePage = readFileSync(resolve(dist, "sdk/firebase/index.html"), "utf8");
 assert.ok(firebasePage.includes("<title>Firebase App Check adapter | OpenClientCheck</title>"));
 assert.ok(!readFileSync(resolve(dist, "llms-full.txt"), "utf8").includes("AI-friendly OpenClientCheck · proposal"), "Maintainer proposal must not be published");

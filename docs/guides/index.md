@@ -14,6 +14,7 @@ It is an alternative to Firebase App Check for web apps and custom backends. Use
 
 ## Get started
 
+- [Live Demo](https://openclientcheck-demo.andylee.tw/) — open the standalone demo, or try it directly on the documentation homepage.
 - [Quickstart](quickstart.md) — run the local issuer and verify your first request.
 - [Deploy to Cloudflare](deploy/managed.md) — create an issuer with a managed application registry.
 - [Browser SDK](sdk/web.md) — add client verification to a web application.
