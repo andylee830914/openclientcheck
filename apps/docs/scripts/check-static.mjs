@@ -76,7 +76,7 @@ for (const [tag, attr, value] of [
   assert.ok(homepage.includes(`<meta ${tag}="${attr}" content="${value}"`), attr);
 }
 assert.match(homepage, /<h1\b[^>]*>OpenClientCheck<\/h1>/);
-assert.ok(homepage.includes("An open-source Firebase App Check alternative for web apps and APIs."));
+assert.ok(homepage.includes("An open-source Firebase App Check alternative, built on Cloudflare Workers."));
 assert.ok(homepage.includes("firebase-app-check-alternative/"), "Homepage must link to the comparison page");
 const comparison = readFileSync(resolve(dist, "firebase-app-check-alternative/index.html"), "utf8");
 assert.match(comparison, /<title>Firebase App Check vs OpenClientCheck: Self-hosted alternative \| OpenClientCheck<\/title>/);
