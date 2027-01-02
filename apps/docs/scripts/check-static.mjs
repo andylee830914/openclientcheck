@@ -76,7 +76,12 @@ for (const [tag, attr, value] of [
   assert.ok(homepage.includes(`<meta ${tag}="${attr}" content="${value}"`), attr);
 }
 assert.match(homepage, /<h1\b[^>]*>OpenClientCheck<\/h1>/);
-assert.ok(homepage.includes("Verify clients without identifying users."));
+assert.ok(homepage.includes("An open-source Firebase App Check alternative, built on Cloudflare Workers."));
+assert.ok(homepage.includes("firebase-app-check-alternative/"), "Homepage must link to the comparison page");
+const comparison = readFileSync(resolve(dist, "firebase-app-check-alternative/index.html"), "utf8");
+assert.match(comparison, /<title>Firebase App Check vs OpenClientCheck: Self-hosted alternative \| OpenClientCheck<\/title>/);
+assert.ok(comparison.includes("Cloudflare Turnstile") && comparison.includes("Firebase services") && comparison.includes("Not currently supported"));
+assert.ok(readFileSync(resolve(dist, "sitemap-0.xml"), "utf8").includes(siteRoot + "firebase-app-check-alternative/"));
 assert.ok(homepage.includes("Post-quantum signing"));
 assert.ok(homepage.includes("data-occ-live-demo"), "Homepage must contain the embedded demo");
 assert.ok(homepage.includes("data-signature-algorithm") && homepage.includes("data-signature-size") && homepage.includes("Post-quantum"), "Verified token signature details must be present in the demo markup");

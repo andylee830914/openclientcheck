@@ -76,6 +76,10 @@ try {
     assert.equal(pkg.publishConfig?.access, "public");
     assert.equal(pkg.publishConfig?.registry, "https://registry.npmjs.org/");
     assert.equal(pkg.license, "Apache-2.0");
+    assert.equal(pkg.homepage, "https://openclientcheck.andylee.tw/");
+    for (const keyword of ["firebase-app-check", "client-attestation", "turnstile", "api-security"]) {
+      assert.ok(pkg.keywords?.includes(keyword), `Missing search keyword: ${pkg.name} / ${keyword}`);
+    }
     assert.equal(pkg.exports["."].import, "./index.js");
     assert.equal(pkg.exports["."].types, "./index.d.ts");
     assert(

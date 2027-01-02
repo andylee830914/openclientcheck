@@ -1,8 +1,8 @@
 # OpenClientCheck
 
-**Verify clients without identifying users.**
+**An open-source Firebase App Check alternative, built on Cloudflare Workers.**
 
-An open-source, self-hosted client attestation service for Cloudflare Workers. An alternative to Firebase App Check for web apps and custom APIs, with short-lived signed proofs and no required user accounts or Firebase project.
+Self-hosted client attestation for web apps and custom APIs, with short-lived signed proofs and no required user accounts or Firebase project. [Compare Firebase App Check and OpenClientCheck](https://openclientcheck.andylee.tw/firebase-app-check-alternative/).
 
 ## Features
 
