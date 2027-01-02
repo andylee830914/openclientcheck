@@ -8,7 +8,7 @@ slug: "quickstart"
 
 Try the interactive demo on the [documentation homepage](index.md), or open the [standalone demo](https://openclientcheck-demo.andylee.tw/) to try real Turnstile verification without installing anything. Select **Send without verification** to see HTTP 401, then **Verify and send request** to complete the security check and see HTTP 200.
 
-The demo uses its own application and signing key, has no database or optional verification analytics, and is rate limited. It is for evaluation only, not for protecting your application. Deploy your own issuer for real integrations.
+The demo uses its own application and signing key, has no database or optional verification analytics, and is rate limited. It is for evaluation only, not for protecting your application. Deploy your own issuer for real integrations. If you are migrating from Firebase App Check, see the [comparison and migration guide](firebase-app-check-alternative.md).
 
 You need Node.js 24, npm, Git and access to the source repository to run your own local issuer.
 

@@ -1,7 +1,22 @@
 {
   "name": "@openclientcheck/server",
   "version": "0.8.0",
-  "description": "Pin and verify OpenClientCheck JWTs in Node.js and Cloudflare Workers",
+  "description": "Verify OpenClientCheck client-attestation JWTs in Node.js and Cloudflare Workers without a Firebase project.",
+  "keywords": [
+    "openclientcheck",
+    "firebase-app-check",
+    "client-attestation",
+    "app-attestation",
+    "api-security",
+    "cloudflare-workers",
+    "turnstile",
+    "open-source",
+    "jwt",
+    "jwks",
+    "nodejs",
+    "post-quantum"
+  ],
+  "homepage": "https://openclientcheck.andylee.tw/",
   "type": "module",
   "license": "Apache-2.0",
   "repository": {

@@ -22,7 +22,7 @@ const nimbusConfig = defineNimbusConfig({
   sidebar: {
     items: [
       "index",
-      { label: "Get started", items: ["quickstart", "concepts"] },
+      { label: "Get started", items: ["quickstart", "concepts", "firebase-app-check-alternative"] },
       { label: "Deploy", items: ["deploy/managed", "deploy/simple", "deploy/admin", "deploy/staging", "deploy/traffic", "deploy/metrics", "deploy/keys", "deploy/updates"] },
       { label: "Integrate", items: ["sdk/web", "sdk/server", "sdk/firebase", "sdk/limited-use", "sdk/providers"] },
       { label: "Reference", items: ["reference/api", "reference/configuration", "security", "privacy", "troubleshooting"] },

@@ -1,7 +1,21 @@
 {
   "name": "@openclientcheck/hono",
   "version": "0.8.0",
-  "description": "OpenClientCheck middleware for Hono",
+  "description": "OpenClientCheck client-attestation and JWT verification middleware for Hono APIs on Cloudflare Workers and Node.js.",
+  "keywords": [
+    "openclientcheck",
+    "firebase-app-check",
+    "client-attestation",
+    "app-attestation",
+    "api-security",
+    "cloudflare-workers",
+    "turnstile",
+    "open-source",
+    "hono",
+    "middleware",
+    "jwt"
+  ],
+  "homepage": "https://openclientcheck.andylee.tw/",
   "type": "module",
   "license": "Apache-2.0",
   "repository": {

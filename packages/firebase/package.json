@@ -1,7 +1,21 @@
 {
   "name": "@openclientcheck/firebase",
   "version": "0.8.0",
-  "description": "OpenClientCheck CustomProvider for the official Firebase App Check JavaScript SDK",
+  "description": "Firebase App Check CustomProvider adapter for OpenClientCheck-issued tokens protecting custom web APIs.",
+  "keywords": [
+    "openclientcheck",
+    "firebase-app-check",
+    "client-attestation",
+    "app-attestation",
+    "api-security",
+    "cloudflare-workers",
+    "turnstile",
+    "open-source",
+    "firebase",
+    "custom-provider",
+    "web-security"
+  ],
+  "homepage": "https://openclientcheck.andylee.tw/",
   "type": "module",
   "license": "Apache-2.0",
   "repository": {

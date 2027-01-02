@@ -1,6 +1,6 @@
 ---
 title: "OpenClientCheck"
-description: "Verify clients without identifying users."
+description: "An open-source Firebase App Check alternative for web apps and APIs."
 seoTitle: "Open-source Firebase App Check Alternative"
 seoDescription: "Open-source, self-hosted Firebase App Check alternative for web apps and APIs, powered by Cloudflare Workers and Turnstile, with optional post-quantum ML-DSA signing."
 slug: "index"
@@ -8,7 +8,7 @@ slug: "index"
 
 OpenClientCheck is an open-source, self-hosted client attestation service built for Cloudflare Workers. It helps protect web apps and custom APIs with short-lived signed proofs, without requiring users to sign in or a Firebase project.
 
-It is an alternative to Firebase App Check for web apps and custom backends. Use the standalone browser SDK, or integrate the [Firebase App Check JavaScript SDK](sdk/firebase.md) through its custom provider. OpenClientCheck does not issue tokens accepted by Firebase services or replace native device attestation.
+Verify clients without identifying users. Use the standalone browser SDK, or integrate the [Firebase App Check JavaScript SDK](sdk/firebase.md) through its custom provider. OpenClientCheck does not issue tokens accepted by Firebase services or replace native device attestation.
 
 Install the SDKs directly from npm: [`@openclientcheck/web`](https://www.npmjs.com/package/@openclientcheck/web), [`@openclientcheck/server`](https://www.npmjs.com/package/@openclientcheck/server), [`@openclientcheck/firebase`](https://www.npmjs.com/package/@openclientcheck/firebase), [`@openclientcheck/hono`](https://www.npmjs.com/package/@openclientcheck/hono). Follow the [Quickstart](quickstart.md) to install matching issuer and SDK versions.
 
@@ -16,6 +16,7 @@ Install the SDKs directly from npm: [`@openclientcheck/web`](https://www.npmjs.c
 
 - [Live Demo](https://openclientcheck-demo.andylee.tw/) — open the standalone demo, or try it directly on the documentation homepage.
 - [Quickstart](quickstart.md) — run the local issuer and verify your first request.
+- [Firebase App Check alternative](firebase-app-check-alternative.md) — compare the options and learn how to migrate your web API.
 - [Deploy to Cloudflare](deploy/managed.md) — create an issuer with a managed application registry.
 - [Browser SDK](sdk/web.md) — add client verification to a web application.
 - [Server verification](sdk/server.md) — validate every protected request in your backend.
